@@ -1,0 +1,5 @@
+Package {
+ name: "frameindex"
+ version: "0.1.0"
+ entry: "frameindex.main"
+}

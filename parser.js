@@ -195,6 +195,7 @@ function packet(b, link, time, total, id) {
     f("Code", b[t + 1], t + 1, 1);
   }
   if (proto !== 6 && proto !== 17) return p;
+  const app = layer(5);
   let sp = u(t),
     dp = u(t + 2);
   p.sp = sp;
@@ -210,34 +211,72 @@ function packet(b, link, time, total, id) {
       .join(" ");
     f("Flags", flags || "none", t + 13, 1);
     f("Sequence", u(t + 4) * 65536 + u(t + 6), t + 4, 4);
+    f("Acknowledgment", u(t + 8) * 65536 + u(t + 10), t + 8, 4);
+    f("Window", u(t + 14), t + 14, 2);
+    f("TCP checksum", u(t + 16), t + 16, 2);
     p.info += " " + flags;
-    let raw = b.subarray(body, Math.min(end, body + 128)),
-      cut = raw.findIndex((v) => v === 13 || v === 10),
-      prefix = raw.subarray(0, cut < 0 ? raw.length : cut),
-      line = Array.from(prefix, (v) =>
-        v >= 32 && v < 127 ? String.fromCharCode(v) : ".",
-      ).join("");
-    if (/^(GET |POST |HEAD |PUT |HTTP\/1\.)/.test(line)) {
+    if (app === 1) {
+      p.proto = "TLS";
+      p.info =
+        [
+          "Change cipher spec",
+          "Alert",
+          "Handshake",
+          "Application data",
+          "Heartbeat",
+        ][b[body] - 20] +
+        " · " +
+        u(body + 3) +
+        " B";
+      f("Record type", b[body], body, 1);
+      f("Record version", "0x" + u(body + 1).toString(16), body + 1, 2);
+      f("Record length", u(body + 3), body + 3, 2);
+    }
+    if (app === 2) {
+      let raw = b.subarray(body, Math.min(end, body + 128)),
+        cut = raw.findIndex((v) => v === 13 || v === 10),
+        prefix = raw.subarray(0, cut < 0 ? raw.length : cut),
+        line = Array.from(prefix, (v) =>
+          v >= 32 && v < 127 ? String.fromCharCode(v) : ".",
+        ).join("");
       p.proto = "HTTP";
       p.info = line;
-      f("First line", line, body, Math.min(end - body, line.length));
+      f("First line", line, body, line.length);
     }
+  } else {
+    f("UDP length", u(t + 4), t + 4, 2);
+    f("UDP checksum", u(t + 6), t + 6, 2);
   }
-  if (
-    proto === 17 &&
-    [sp, dp].includes(53) &&
-    body + 12 <= end &&
-    u(body + 4) > 0
-  ) {
+  if (app >= 0x200000) {
+    const i = app - 0x200000,
+      kind = b[i];
+    p.proto = "DHCP";
+    p.info =
+      [
+        null,
+        "Discover",
+        "Offer",
+        "Request",
+        "Decline",
+        "ACK",
+        "NAK",
+        "Release",
+        "Inform",
+      ][kind] || `Message ${kind}`;
+    f("Message type", p.info, i, 1);
+    f("Transaction ID", u(body + 4) * 65536 + u(body + 6), body + 4, 4);
+    f("Client address", b.slice(body + 12, body + 16).join("."), body + 12, 4);
+    f(
+      "Assigned address",
+      b.slice(body + 16, body + 20).join("."),
+      body + 16,
+      4,
+    );
+  } else if (app >= 0x100000) {
+    const typeAt = app - 0x100000;
     let i = body + 12,
       q = [];
-    while (
-      i < end &&
-      b[i] &&
-      b[i] <= 63 &&
-      i + b[i] + 1 <= end &&
-      i < body + 267
-    ) {
+    while (i < typeAt - 1) {
       let z = b[i++];
       q.push(
         Array.from(b.subarray(i, i + z), (v) =>
@@ -248,13 +287,16 @@ function packet(b, link, time, total, id) {
       );
       i += z;
     }
-    if (i + 5 <= end && !b[i]) {
-      if (!q.length) q.push(".");
-      p.proto = "DNS";
-      p.info = (b[body + 2] & 128 ? "Response " : "Query ") + q.join(".");
-      f("DNS ID", u(body), body, 2);
-      f("Question", q.join("."), body + 12, i - body - 11);
-    }
+    f("DNS flags", u(body + 2), body + 2, 2);
+    f("Questions", u(body + 4), body + 4, 2);
+    f("Answers", u(body + 6), body + 6, 2);
+    f("Question type", u(typeAt), typeAt, 2);
+    f("Question class", u(typeAt + 2), typeAt + 2, 2);
+    if (!q.length) q.push(".");
+    p.proto = "DNS";
+    p.info = (b[body + 2] & 128 ? "Response " : "Query ") + q.join(".");
+    f("DNS ID", u(body), body, 2);
+    f("Question", q.join("."), body + 12, i - body - 11);
   }
   if (end > body) f("Payload", `${end - body} bytes`, body, end - body);
   return p;
@@ -280,6 +322,7 @@ function demo() {
     ],
     txt = (s) => [...s].map((c) => c.charCodeAt(0));
   let i = 0;
+  const seq=[1,1];
   function frame(back, udp, flags, body) {
     let s = [192, 0, 2, 14],
       d = udp ? [192, 0, 2, 53] : [198, 51, 100, 27],
@@ -287,7 +330,8 @@ function demo() {
       y = udp ? 53 : 80;
     let tcp = udp
       ? [...be(body.length + 8), 0, 0]
-      : [0, 0, 0, i, 0, 0, 0, 0, 80, flags, 32, 0, 0, 0, 0, 0];
+       : [0, 0, ...be(seq[Number(back)]), 0, 0, ...be(flags&16?seq[Number(!back)]:0), 80, flags, 32, 0, 0, 0, 0, 0];
+    if(!udp) seq[Number(back)] += body.length + ((flags & 3) ? 1 : 0);
     let raw = [
       2,
       0,

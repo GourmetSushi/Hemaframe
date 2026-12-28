@@ -39,7 +39,7 @@ if (demo && args.length !== 1) throw Error("--demo does not accept file paths");
 const rows = demo ? x.decode(x.demo()) : capture(args[0]);
 const baseline = demo ? rows.slice(0, 2) : args[1] ? capture(args[1]) : null;
 const { newPackets, ...summary } = x.evidence(rows, baseline);
-const server = new McpServer({ name: "packetfolio", version: "0.2.0" });
+const server = new McpServer({ name: "hemaframe", version: "0.3.0" });
 const reply = (data) => ({
   content: [{ type: "text", text: JSON.stringify(data) }],
 });

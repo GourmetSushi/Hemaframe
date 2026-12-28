@@ -1,4 +1,4 @@
-namespace packetfolio
+namespace hemaframe
 
 fn be(d: [u8], i: u64) -> u64 { d[i].to_u64()*256+d[i+1].to_u64() }
 
@@ -18,6 +18,9 @@ pub fn layer(d: [u8], link: u32, selector: u32) -> u32 {
             typ = be(d,n+2)
             n += 4
         }
+    } else if (link==0 || link==108) && d.len()>=5 {
+        n=4
+        if d[4]/16==4 { typ=2048 } else if d[4]/16==6 { typ=34525 }
     } else if link == 101 && d.len()>0 {
         if d[0]/16 == 4 { typ = 2048 } else if d[0]/16 == 6 { typ = 34525 }
     } else { return bad }
@@ -58,5 +61,70 @@ pub fn layer(d: [u8], link: u32, selector: u32) -> u32 {
     } else if proto==1 || proto==58 { body += 4 }
     if body>end { return bad }
     if selector==4 { return end.to_u32() }
+    if selector==5 { return classify(d,proto,t,body,end) }
     body.to_u32()
+}
+// Return the first question's type offset. Only uncompressed names are supported.
+fn question(d:[u8], start:u64, end:u64) -> u32 {
+    if start+17>end || be(d,start+4)==0 { return 0 }
+    let i=start+12
+    while i<end && i<start+267 {
+        let size=d[i].to_u64()
+        if size==0 && i+5<=end { return (i+1).to_u32() }
+        if size==0 || size>63 { return 0 }
+        i+=size+1
+    }
+    0
+}
+
+// BOOTP fixed header + cookie, then DHCP TLV options. Skip padding; never follow overload.
+fn dhcp(d:[u8], start:u64, end:u64) -> u32 {
+    if start+240>end || (d[start]!=1 && d[start]!=2) || d[start+2]>16 { return 0 }
+    if be(d,start+236)!=0x6382 || be(d,start+238)!=0x5363 { return 0 }
+    let i=start+240
+    while i<end {
+        let tag=d[i]
+        i+=1
+        if tag==255 { return 0 }
+        if tag==0 { continue }
+        if i>=end { return 0 }
+        let size=d[i].to_u64()
+        if i+1+size>end { return 0 }
+        if tag==53 && size==1 { return (i+1).to_u32() }
+        i+=1+size
+    }
+    0
+}
+
+fn matches(d:[u8], start:u64, end:u64, word:str) -> bool {
+    if start+word.len()>end { return false }
+    let k:u64=0
+    while k<word.len() {
+        if d[start+k]!=word.byte(k) { return false }
+        k+=1
+    }
+    true
+}
+
+// Encoded application hint: 1 TLS, 2 HTTP, 0x100000 + DNS offset, 0x200000 + DHCP offset.
+fn classify(d:[u8], proto:u64, t:u64, body:u64, end:u64) -> u32 {
+    if proto==17 {
+        let a=be(d,t)
+        let b=be(d,t+2)
+        if a==53 || b==53 {
+            let q=question(d,body,end)
+            if q!=0 { return 0x100000+q }
+        }
+        if (a==67 || a==68) && (b==67 || b==68) {
+            let kind=dhcp(d,body,end)
+            if kind!=0 { return 0x200000+kind }
+        }
+    }
+    if proto!=6 || body+4>end { return 0 }
+    if body+5<=end && d[body]>=20 && d[body]<=24 && d[body+1]==3 && d[body+2]<=3 {
+        let size=be(d,body+3)
+        if size<=18432 && body+5+size<=end { return 1 }
+    }
+    if matches(d,body,end,"GET ") || matches(d,body,end,"POST ") || matches(d,body,end,"HEAD ") || matches(d,body,end,"PUT ") || matches(d,body,end,"HTTP/1.") || matches(d,body,end,"DELETE ") || matches(d,body,end,"OPTIONS ") || matches(d,body,end,"PATCH ") || matches(d,body,end,"CONNECT ") { return 2 }
+    0
 }

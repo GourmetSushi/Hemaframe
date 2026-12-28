@@ -6,7 +6,7 @@
   /><meta
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
-  /><title>PacketFolio · Capture inspector</title>
+  /><title>Hemaframe · Capture inspector</title>
   <style>
     * {
       box-sizing: border-box;
@@ -355,7 +355,7 @@
       stroke-width="3"
     >
       <path d="M1 8h18l7 7-7 7H6M6 14h10M6 28h16l10-10" /></svg
-    ><strong>PacketFolio</strong
+    ><strong>Hemaframe</strong
     ><button id="demoBtn" class="push">Load demo</button
     ><button id="clear">Clear</button
     ><button id="openBtn" class="primary">Open capture</button
@@ -456,7 +456,7 @@
       or persistent storage by this page.
     </details>
   </main>
-  <footer>Local file only · No network requests · PacketFolio 0.2.0</footer>
+  <footer>Local file only · No network requests · Hemaframe 0.3.0</footer>
   <script>
     /*PARSER*/
     const $ = (id) => document.getElementById(id),
@@ -858,7 +858,7 @@
         ),
         a = document.createElement("a");
       a.href = url;
-      a.download = "packetfolio-view.json";
+      a.download = "hemaframe-view.json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     };

@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR")) as tmp:
             "NOTICE.txt",
         ]:
             (out / Path(member).name).write_bytes(z.read(member))
-    exe = out / "PacketFolio.exe"
+    exe = out / "Hemaframe.exe"
     subprocess.run(
         [
             str(
@@ -50,13 +50,20 @@ with tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR")) as tmp:
             "/platform:x64",
             "/target:winexe",
             "/out:" + str(exe),
-            "/resource:PacketFolio.html,viewer",
+            "/resource:Hemaframe.html,viewer",
             *["/reference:" + str(out / f) for f in libs],
-            "Launcher.cs",
+            "Launcher.cs", "Workbench.cs",
         ],
         check=True,
     )
-    shutil.copyfile("LICENSE", out / "PacketFolio-LICENSE")
+    subprocess.run([sys.executable, "-B", "build.py", "."],cwd="indexer",check=True)
+    shutil.copyfile("indexer/build/app.exe",out/"FrameIndex.exe")
+    shutil.copyfile("WORKBENCH.md",out/"START-HERE.txt")
+    subprocess.run(["node", "-e", "const fs=require('fs');"+Path('parser.js').read_text(encoding='utf-8')+"\ninit(fs.readFileSync('core.wasm'));fs.writeFileSync(process.argv[1],demo());",str(out/'demo.pcap')],check=True)
+    shutil.copyfile("LICENSE", out / "Hemaframe-LICENSE")
     shutil.copytree("blood-notices", out / "blood-notices")
     subprocess.run([sys.executable, "desktop_test.py", exe], check=True)
-    shutil.make_archive("PacketFolio-windows-x64", "zip", out)
+    shutil.make_archive("Hemaframe-windows-x64", "zip", out)
+    with zipfile.ZipFile("Hemaframe-cli-windows-x64.zip", "w", zipfile.ZIP_DEFLATED) as cli:
+        for f in [out/"FrameIndex.exe", out/"demo.pcap", out/"START-HERE.txt", out/"Hemaframe-LICENSE", *(out/"blood-notices").rglob("*")]:
+            if f.is_file(): cli.write(f, f.relative_to(out))

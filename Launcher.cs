@@ -5,14 +5,14 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: AssemblyTitle("PacketFolio")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyTitle("Hemaframe")]
+[assembly: AssemblyVersion("0.3.0.0")]
 class Desktop : Form {
     readonly WebView2 view = new WebView2();
     readonly bool test;
-    Desktop(bool runTest) {
+    public Desktop(bool runTest) {
         test = runTest;
-        Text = "PacketFolio";
+        Text = "Hemaframe";
         Width = 1380; Height = 940;
         MinimumSize = new System.Drawing.Size(800, 600);
         StartPosition = FormStartPosition.CenterScreen;
@@ -27,7 +27,7 @@ class Desktop : Form {
     }
     async void Start(object sender, EventArgs args) {
         try {
-            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PacketFolio", test ? "TestView" : "DesktopView");
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hemaframe", test ? "TestView" : "DesktopView");
             var env = await CoreWebView2Environment.CreateAsync(null, folder);
             await view.EnsureCoreWebView2Async(env);
             var core = view.CoreWebView2;
@@ -60,6 +60,10 @@ class Desktop : Form {
         Environment.ExitCode = test ? 1 : 0;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new Desktop(test));
+        if(args.Length==4 && args[0]=="--workbench-test"){
+            Environment.ExitCode=1;
+            var bench=new Workbench();bench.Shown+=(s,e)=>bench.Acceptance(args);Application.Run(bench);return;
+        }
+        if(test)Application.Run(new Desktop(true));else Application.Run(new Workbench());
     }
 }

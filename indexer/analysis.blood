@@ -1,0 +1,199 @@
+// Native filters: AND binds tighter than OR. Parse before scanning, including empty traces.
+struct Term { name:str, value:str, invert:bool, first:bool }
+fn parse_filter(expr:str,mut terms:Vec<Term>) -> bool {
+    if expr.trim().is_empty() { return true }
+    if expr.len()>1024 { return false }
+    for group in expr.split("||") {
+        let first=true
+        for part in group.split("&&") {
+            let atom=part.trim()
+            let invert=atom.starts_with("!")
+            let body=if invert { atom[1..atom.len()].trim() } else { atom.clone() }
+            let pair=body.split("==")
+            if pair.len()>2 { return false }
+            let name=pair[0].trim()
+            let value=if pair.len()==2 {pair[1].trim()} else {""}
+            if name=="tcp.port" || name=="udp.port" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" {
+                let n=try { std.num.parse_u64(value)? } catch { _ => { return false } }
+                if name.ends_with(".port") && n>65535 { return false }
+                if "$n"!=value { return false }
+            } else if name=="ip.addr" {
+                let octets=value.split(".")
+                if octets.len()!=4 { return false }
+                for octet in octets {
+                    let n=try { std.num.parse_u64(octet)? } catch { _ => { return false } }
+                    if n>255 || "$n"!=octet { return false }
+                }
+            } else {
+                if pair.len()!=1 { return false }
+                if name!="dns" && name!="tcp" && name!="udp" && name!="http" && name!="tls" && name!="dhcp" && name!="arp" && name!="ip" && name!="ipv6" && name!="icmp" && name!="icmpv6" && name!="tcp.flags.syn" && name!="tcp.flags.reset" { return false }
+            }
+            terms.push(Term {name:name,value:value,invert:invert,first:first})
+            first=false
+        }
+    }
+    true
+}
+struct Frame {
+    label:str="RAW", network:str="", transport:str="", src:str="", dst:str="", sp:u64=0, dp:u64=0,
+    stream:str="-", seq:u64=0, flags:u8=0, body:u64=0, end:u64=0, summary:str=""
+}
+fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
+    if terms.is_empty() { return true }
+    let ok=false
+    for testpart in terms {
+        if testpart.first { if ok { return true }; ok=true }
+        if !ok { continue }
+        let k=testpart.name
+        let v=testpart.value
+        let yes=if k=="tcp" { f.transport=="TCP" }
+            else if k=="udp" { f.transport=="UDP" }
+            else if k=="tcp.flags.syn" { f.transport=="TCP" && f.flags%4>=2 }
+            else if k=="tcp.flags.reset" { f.transport=="TCP" && f.flags%8>=4 }
+            else if k=="ip" { f.network=="IPv4" }
+            else if k=="ipv6" { f.network=="IPv6" }
+            else if k=="ip.addr" { f.network=="IPv4" && (f.src==v || f.dst==v) }
+            else if k=="tcp.stream" { f.stream==v }
+            else if k=="frame.number" { "$id"==v }
+            else if k=="frame.cap_len" { "$size"==v }
+            else if k=="tcp.port" || k=="udp.port" { ((k=="tcp.port" && f.transport=="TCP") || (k=="udp.port" && f.transport=="UDP")) && ("${f.sp}"==v || "${f.dp}"==v) }
+            else { (k=="dns" && f.label=="DNS") || (k=="dhcp" && f.label=="DHCP") || (k=="http" && f.label=="HTTP") || (k=="tls" && f.label=="TLS") || (k=="arp" && f.label=="ARP") || (k=="icmp" && f.label=="ICMP") || (k=="icmpv6" && f.label=="ICMPv6") }
+        ok=yes!=testpart.invert
+    }
+    ok
+}
+fn address(d:[u8],i:u64,v4:bool) -> str {
+    if v4 { return "${d[i]}.${d[i+1]}.${d[i+2]}.${d[i+3]}" }
+    let digits="0123456789abcdef"
+    let result=std.bytes.Bytes.new()
+    for j in 0..16 {
+        if j!=0 && j%2==0 { result.push_byte(58) }
+        let b=d[i+j]
+        result.push_byte(digits.byte(b.to_u64()/16))
+        result.push_byte(digits.byte(b.to_u64()%16))
+    }
+    try { result.to_str()? } catch { _ => { "" } }
+}
+struct Tracker { ids:Map<str,u64>, starts:Map<str,str>, serial:u64=0 }
+fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
+    let f=Frame {}
+    let n=layer(d,link,0).to_u64()
+    if n>=d.len() { return f }
+    if link==1 && be(d,n-2)==2054 && n+28<=d.len() && be(d,n)==1 && be(d,n+2)==2048 && d[n+4]==6 && d[n+5]==4 {
+        f.label="ARP"
+        f.src=address(d,n+14,true)
+        f.dst=address(d,n+24,true)
+        f.summary="Operation ${be(d,n+6)}"
+        return f
+    }
+    let t=layer(d,link,1).to_u64()
+    if t>d.len() { return f }
+    let v4=d[n]/16==4
+    f.network=if v4 {"IPv4"} else {"IPv6"}
+    f.label=f.network.clone()
+    f.src=address(d,n+if v4 {12} else {8},v4)
+    f.dst=address(d,n+if v4 {16} else {24},v4)
+    let proto=layer(d,link,3)
+    let body=layer(d,link,2).to_u64()
+    if body>d.len() { return f }
+    f.body=body
+    f.end=layer(d,link,4).to_u64()
+    if proto==1 || proto==58 {
+        f.label=if proto==1 {"ICMP"} else {"ICMPv6"}
+        f.summary="Type ${d[t]} code ${d[t+1]}"
+        return f
+    }
+    if proto!=6 && proto!=17 { return f }
+    f.sp=be(d,t)
+    f.dp=be(d,t+2)
+    f.transport=if proto==6 {"TCP"} else {"UDP"}
+    f.label=f.transport.clone()
+    if proto==6 {
+        f.flags=d[t+13]
+        f.seq=u32at(d,t+4,false)
+        let a="${f.src}#${f.sp}"
+        let b="${f.dst}#${f.dp}"
+        let key=if a<b { "$a/$b" } else { "$b/$a" }
+        let restart=!flows.ids.contains(key)
+        if f.flags%4>=2 && f.flags%32<16 {
+            let stamp="$a:${f.seq}"
+            if flows.starts.lookup(key) is .Some(old) { restart=old!=stamp }
+            else { restart=true }
+            if restart { flows.starts.insert(key.clone(),stamp) }
+        }
+        if restart && flows.serial<250000 {
+            flows.ids.insert(key.clone(),flows.serial)
+            flows.serial+=1
+        } else if restart { return f }
+        if flows.ids.lookup(key) is .Some(id) { f.stream="$id" }
+    }
+    f.summary="${f.end-body} data bytes"
+    let app=layer(d,link,5)
+    if app==1 { f.label="TLS"; f.summary="Record type ${d[body]}, ${be(d,body+3)} bytes" }
+    else if app==2 { f.label="HTTP"; f.summary=if d[body]==72 && d[body+1]==84 {"Response"} else {"Request"} }
+    else if app>=0x200000 { f.label="DHCP"; f.summary="Message type ${d[app.to_u64()-0x200000]}" }
+    else if app>=0x100000 { f.label="DNS"; f.summary="ID ${be(d,body)}, type ${be(d,app.to_u64()-0x100000)}, answers ${be(d,body+6)}" }
+    f
+}
+
+// A bounded two-pass TCP preview. Retain source offsets, not packet payloads.
+// Anchor modular sequence arithmetic at the first payload seen in each direction.
+struct Half {
+    source:str="", anchor:u64=0, keys:Vec<u64> = [], offsets:Vec<u64> = [], lengths:Vec<u64> = [], ids:Vec<u64> = []
+}
+fn remember(mut side:Half, f:Frame, at:u64, id:u64) -> bool {
+    let seq=(f.seq+if f.flags%4>=2 {1} else {0})%4294967296
+    if side.keys.is_empty() { side.anchor=seq; side.source="${f.src}:${f.sp}" }
+    let position=(seq+6442450944-side.anchor)%4294967296
+    let n=side.keys.len()
+    if n>=131072 { return false }
+    side.keys.push(position*131072+n)
+    side.offsets.push(at+f.body)
+    side.lengths.push(f.end-f.body)
+    side.ids.push(id)
+    true
+}
+fn assemble(fd:std.os.Fd,mut side:Half) -> u8 needs {std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError} {
+    if side.keys.is_empty() { return 0 }
+    side.keys.sort()
+    let until=side.keys[0]/131072
+    let skipped:u64=0
+    let gaps:u64=0
+    let written:u64=0
+    let line:u64=0
+    let chunk=std.bytes.Bytes.new()
+    let text=std.bytes.Bytes.new()
+    std.sys.Stdio.write_out("Source ${side.source} | ${side.ids.len()} segments | first observed frame ${side.ids[0]}\n")?
+    for key in side.keys {
+        let pos=key/131072
+        let idx=key%131072
+        let length=side.lengths[idx]
+        if pos>until {
+            gaps+=1
+            text.push_str("\n[gap ${pos-until} bytes before frame ${side.ids[idx]}]\n")
+            line=0
+            until=pos
+        }
+        if until>=pos+length { skipped+=length; continue }
+        let trim=until-pos
+        skipped+=trim
+        let take=length-trim
+        if written+take>16777216 { return 4 }
+        chunk.clear()
+        if std.sys.Fs.read_at(fd,side.offsets[idx]+trim,take,mut chunk)?!=take { return 2 }
+        for b in chunk.view_of() {
+            if b==10 { text.push_byte(10); line=0 }
+            else if b!=13 {
+                text.push_byte(if b>=32 && b<=126 { b } else { 46 })
+                line+=1
+                if line>=2048 { text.push_byte(10); line=0 }
+            }
+        }
+        written+=take
+        until=pos+length
+        if text.len()>=65536 { std.sys.Stdio.write_out(text)?; text.clear() }
+    }
+    if text.len()>0 { std.sys.Stdio.write_out(text)? }
+    std.sys.Stdio.write_out("\n[$written unique payload bytes, $skipped overlap bytes, $gaps gaps]\n")?
+    0
+}

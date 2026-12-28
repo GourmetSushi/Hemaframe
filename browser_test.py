@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(
  let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
  </script>"""
     path.write_text(
-        Path("PacketFolio.html")
+        Path("Hemaframe.html")
         .read_text(encoding="utf8")
         .replace("</html>", js + "</html>"),
         encoding="utf8",
@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(
         cmd
         + [
             "--screenshot=" + str(Path("preview.png").resolve()),
-            Path("PacketFolio.html").resolve().as_uri(),
+            Path("Hemaframe.html").resolve().as_uri(),
         ],
         check=True,
         capture_output=True,

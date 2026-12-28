@@ -1,6 +1,6 @@
 Package {
  ffi: Ffi { symbols: ["layer"] }
- name: "packetfolio"
- version: "0.2.0"
- entry: "packetfolio.layer"
+ name: "hemaframe"
+ version: "0.3.0"
+ entry: "hemaframe.layer"
 }

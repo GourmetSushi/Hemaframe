@@ -18,6 +18,8 @@ for (let p of sample)
 if (process.argv[2]) {
   let rows = x.decode(new Uint8Array(readFileSync(process.argv[2])));
   assert.equal(rows.length, Number(process.argv[3]));
+  if (process.argv[2].includes("dhcp"))
+    assert.ok(rows.every((p) => p.proto === "DHCP"));
   console.log(rows.map((p) => p.proto));
 }
 console.log("Capture tests passed");
@@ -87,3 +89,41 @@ assert.equal(
 assert.throws(() =>
   x.decode(Uint8Array.from([...section, ...iface, ...section, ...block])),
 );
+const tls = sample[5].bytes.slice();
+tls.set([22, 3, 3, 0, 4, 1, 0, 0, 0], 54);
+assert.equal(x.packet(tls, 1, 0, tls.length, 1).proto, "TLS");
+tls[57] = 255;
+assert.equal(x.packet(tls, 1, 0, tls.length, 1).proto, "TCP");
+assert.equal(sample[0].fields.find((v) => v[0] === "Question type")?.[1], "1");
+assert.equal(sample[5].fields.find((v) => v[0] === "Window")?.[1], "8192");
+// Data outside declared lengths must not affect the Blood hints.
+function label(frame) {
+  return x.packet(frame, 1, 0, frame.length, 1).proto;
+}
+tls.set([0, 38], 57);
+assert.equal(label(tls), "TCP");
+const shortGet = sample[5].bytes.slice();
+shortGet[17] = 43;
+assert.equal(label(shortGet), "TCP");
+const badQ = sample[0].bytes.slice();
+badQ[54] = 64;
+assert.equal(label(badQ), "UDP");
+badQ[54] = 3;
+badQ[39]--;
+assert.equal(label(badQ), "UDP");
+const boot = new Uint8Array(286);
+boot.set(sample[0].bytes.subarray(0, 42));
+boot.set([1, 16], 16);
+boot.set([0, 68, 0, 67, 0, 252], 34);
+boot.set([1, 1, 6], 42);
+boot.set([99, 130, 83, 99, 53, 1, 1, 255], 278);
+assert.equal(label(boot), "DHCP");
+boot[278] = 0;
+assert.equal(label(boot), "UDP");
+boot[278] = 99;
+boot[283] = 10;
+assert.equal(label(boot), "UDP");
+boot[283] = 1;
+boot[39] = 250;
+assert.equal(label(boot), "UDP");
+console.log("DHCP, DNS, TLS and HTTP declared-boundary checks passed");
