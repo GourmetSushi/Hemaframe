@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  /><title>PacketFolio · Capture inspector</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #11191e;
+      color: #e7efef;
+      font:
+        14px "Segoe UI",
+        sans-serif;
+      --line: #314148;
+      --sea: #81ecce;
+      --mute: #a6bcc4;
+    }
+    header,
+    nav,
+    footer,
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 13px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    header {
+      background: #18242b;
+    }
+    strong {
+      font-size: 20px;
+      letter-spacing: -0.8px;
+    }
+    small,
+    footer,
+    #summary {
+      color: var(--mute);
+    }
+    small {
+      font:
+        12px Consolas,
+        monospace;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      padding: 8px 12px;
+      background: #1c2b32;
+      border: 1px solid #425861;
+      border-radius: 6px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    button:focus-visible {
+      border-color: var(--sea);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .primary,
+    button.active {
+      color: #102824;
+      background: var(--sea);
+      border-color: var(--sea);
+      font-weight: 600;
+    }
+    .push {
+      margin-left: auto;
+    }
+    input {
+      flex: 1;
+      min-width: 180px;
+      background: #0b1317;
+    }
+    main {
+      padding: 0 20px;
+    }
+    nav {
+      padding: 14px 0;
+    }
+    #chart {
+      width: 100%;
+      height: 52px;
+      display: block;
+    }
+    #err {
+      color: #ffac85;
+    }
+    #grid {
+      overflow: auto;
+      height: 34vh;
+      min-height: 220px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font:
+        13px Consolas,
+        monospace;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 7px 10px;
+      max-width: 330px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-bottom: 1px solid #25343c;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #1b2a31;
+      font-weight: 400;
+      color: var(--mute);
+    }
+    td:first-child,
+    td:nth-child(2) {
+      color: var(--mute);
+    }
+    tbody tr {
+      cursor: pointer;
+    }
+    tr:hover,
+    .field:hover {
+      background: #243c43;
+    }
+    tr.on,
+    .field.on {
+      background: #204840;
+      color: white;
+    }
+    b {
+      color: #88caff;
+    }
+    b.DNS {
+      color: #e9b8ff;
+    }
+    b.HTTP {
+      color: #ffcb83;
+    }
+    b.UDP {
+      color: #8ff0c1;
+    }
+    .bar {
+      padding: 10px 0;
+    }
+    section {
+      display: grid;
+      grid-template-columns: minmax(250px, 36%) 1fr;
+      border-bottom: 1px solid var(--line);
+    }
+    article {
+      padding: 0 14px 14px 0;
+      min-width: 0;
+    }
+    article + article {
+      border-left: 1px solid var(--line);
+      padding-left: 18px;
+    }
+    h3 {
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      color: var(--sea);
+    }
+    .field {
+      display: flex;
+      justify-content: space-between;
+      text-align: left;
+      gap: 12px;
+      width: 100%;
+      font:
+        13px Consolas,
+        monospace;
+      border: 0;
+      background: none;
+      padding: 5px;
+      overflow-wrap: anywhere;
+    }
+    .field span {
+      color: var(--mute);
+      flex-shrink: 0;
+    }
+    pre {
+      line-height: 1.8;
+      overflow: auto;
+      max-height: 330px;
+      min-height: 112px;
+    }
+    pre i {
+      color: #85a3b0;
+      font-style: normal;
+    }
+    mark {
+      background: #85e8c9;
+      color: #091c1b;
+    }
+    footer {
+      font-size: 12px;
+      border: 0;
+    }
+    #fileName {
+      overflow-wrap: anywhere;
+    }
+    #chartWrap {
+      margin-top: 6px;
+    }
+    #help {
+      line-height: 1.6;
+      color: var(--mute);
+    }
+    summary {
+      cursor: pointer;
+    }
+    svg {
+      color: var(--sea);
+    }
+    @media (max-width: 840px) {
+      section {
+        display: block;
+      }
+      article + article {
+        border: 0;
+        padding: 0;
+      }
+      main {
+        padding: 0 10px;
+      }
+      header {
+        padding: 10px;
+      }
+      .push {
+        margin-left: 0;
+      }
+      button {
+        min-height: 40px;
+      }
+      pre {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <svg
+      width="34"
+      height="32"
+      viewBox="0 0 34 32"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+    >
+      <path d="M1 8h18l7 7-7 7H6M6 14h10M6 28h16l10-10" /></svg
+    ><strong>PacketFolio</strong><small>OFFLINE / BLOOD + WASM</small
+    ><button id="demoBtn" class="push">Load demo</button
+    ><button id="clear">Clear</button
+    ><button id="openBtn" class="primary">Open capture</button
+    ><input type="file" hidden id="file" accept=".pcap,.pcapng,.cap" />
+  </header>
+  <main>
+    <div class="bar">
+      <span id="fileName"></span><span id="summary"></span
+      ><small class="push">PACKETS / TIME</small>
+    </div>
+    <div role="alert" id="err"></div>
+    <canvas
+      id="chart"
+      aria-label="Distribution of packets over capture time"
+    ></canvas>
+    <nav>
+      <input
+        type="search"
+        id="filter"
+        maxlength="256"
+        aria-label="Filter packets"
+        placeholder="Try port:53, proto:tcp, ip:192.0.2.1 or text…"
+      /><button id="flow">Isolate conversation</button
+      ><button id="exportBtn">Export view · JSON</button>
+    </nav>
+    <div id="grid" tabindex="0" aria-label="Packet list, arrow keys to select">
+      <table>
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>Δ start (s)</th>
+            <th>Source</th>
+            <th>Destination</th>
+            <th>Protocol</th>
+            <th>Bytes</th>
+            <th>Info</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="bar">
+      <span id="count" aria-live="polite"></span
+      ><button class="push" id="prev">Previous</button
+      ><button id="next">Next</button>
+    </div>
+    <section>
+      <article>
+        <h3 id="detail"></h3>
+        <div id="fields"></div>
+      </article>
+      <article>
+        <h3 id="range">Frame bytes</h3>
+        <pre id="hex"></pre>
+        <div class="bar">
+          <button id="before">Earlier bytes</button
+          ><button id="after">Later bytes</button
+          ><small id="windowLabel"></small>
+        </div>
+      </article>
+    </section>
+    <details id="help">
+      <summary>Filter syntax, limits and privacy</summary>
+      Drop an authorized pcap or pcapng here. Use space-separated terms (AND),
+      for example <code>tcp port:80</code>, <code>ip:192.0.2.14</code>,
+      <code>proto:dns</code> or <code>no:3</code>. Plain terms search the
+      summary and addresses. Click a field to highlight bytes. Conversation
+      means the same bidirectional endpoint pair and transport, not reassembly.
+      Timeline bars count visible packets. 32 MiB, 30,000 packets, 256 KiB per
+      frame. Unknown link types remain raw. No live capture or decryption.
+      Export includes addresses and summaries, potentially sensitive. No upload
+      or persistent storage by this page.
+    </details>
+  </main>
+  <footer>Local file only · No network requests · PacketFolio 1.0</footer>
+  <script>
+    let wasm, ptr;
+function init(buf) {
+  wasm = new WebAssembly.Instance(new WebAssembly.Module(buf)).exports;
+  ptr = wasm.blood_alloc(262144, 16);
+  if (!ptr) throw Error("Unable to allocate decoder");
+}
+function decode(a) {
+  const d = new DataView(a.buffer, a.byteOffset, a.length),
+    frames = [];
+  let off = 0,
+    le = true,
+    links = [],
+    blocks = 0;
+  const need = (ok, msg = "Truncated or inconsistent capture") => {
+    if (!ok) throw Error(msg + " at byte " + off);
+  };
+  const u = (i) => d.getUint32(i, le),
+    s = (i) => d.getUint16(i, le);
+  function add(pos, len, total, time, link) {
+    need(
+      len <= 262144 && len <= total && pos + len <= a.length,
+      "Invalid length or frame exceeds 256 KiB",
+    );
+    need(frames.length < 30000, "30,000 frame limit");
+    frames.push(
+      packet(a.subarray(pos, pos + len), link, time, total, frames.length + 1),
+    );
+  }
+  need(a.length >= 24);
+  let magic = d.getUint32(0);
+  if (magic === 0x0a0d0d0a) {
+    while (off < a.length) {
+      need(++blocks <= 100000 && off + 12 <= a.length);
+      if (d.getUint32(off) === magic) {
+        let m = d.getUint32(off + 8);
+        need(m === 0x1a2b3c4d || m === 0x4d3c2b1a);
+        le = m === 0x4d3c2b1a;
+        links = [];
+      }
+      let k = u(off),
+        size = u(off + 4),
+        end = off + size - 4;
+      need(
+        size >= 12 && size % 4 === 0 && end + 4 <= a.length && u(end) === size,
+      );
+      if (k === magic) need(size >= 28 && s(off + 12) === 1);
+      else if (k === 1) {
+        need(size >= 20);
+        let l = { link: s(off + 8), unit: 1e6, delta: 0 };
+        for (let i = off + 16; i < end; ) {
+          need(i + 4 <= end);
+          let opt = s(i),
+            n = s(i + 2);
+          i += 4;
+          need(i + n <= end);
+          if (!opt) break;
+          if (opt === 9) {
+            need(n === 1);
+            let v = a[i];
+            l.unit = v < 128 ? 10 ** v : 2 ** (v - 128);
+          }
+          if (opt === 14) {
+            need(n === 8);
+            l.delta = Number(d.getBigInt64(i, le));
+          }
+          i += Math.ceil(n / 4) * 4;
+        }
+        links.push(l);
+      } else if (k === 6 || k === 2) {
+        need(size >= 32);
+        let l = links[k === 6 ? u(off + 8) : s(off + 8)],
+          n = u(off + 20);
+        need(l && off + 28 + n <= end);
+        add(
+          off + 28,
+          n,
+          u(off + 24),
+          l.delta + (u(off + 12) * 4294967296 + u(off + 16)) / l.unit,
+          l.link,
+        );
+      } else if (k === 3)
+        throw Error(
+          "Simple Packet Blocks have no timestamp. Convert to classic pcap first.",
+        );
+      off = end + 4;
+    }
+  } else {
+    need(
+      [0xa1b2c3d4, 0xd4c3b2a1, 0xa1b23c4d, 0x4d3cb2a1].includes(magic),
+      "Expected pcap or pcapng",
+    );
+    le = [0xd4c3b2a1, 0x4d3cb2a1].includes(magic);
+    need(s(4) === 2 && s(6) === 4);
+    let link = u(20) & 65535,
+      unit = [0xa1b23c4d, 0x4d3cb2a1].includes(magic) ? 1e9 : 1e6;
+    off = 24;
+    while (off < a.length) {
+      need(off + 16 <= a.length);
+      let n = u(off + 8);
+      need(u(off + 4) < unit);
+      add(off + 16, n, u(off + 12), u(off) + u(off + 4) / unit, link);
+      off += 16 + n;
+    }
+  }
+  if (!frames.length) throw Error("No supported packet records");
+  return frames;
+}
+function packet(b, link, time, total, id) {
+  new Uint8Array(wasm.memory.buffer, ptr, b.length).set(b);
+  const layer = (x) => wasm.layer(ptr, b.length, link, x),
+    n = layer(0);
+  const fields = [],
+    f = (k, v, i, len) => fields.push([k, String(v), i, len]);
+  let p = {
+    id,
+    time,
+    total,
+    bytes: b,
+    src: "?",
+    dst: "?",
+    proto: "RAW",
+    fields,
+    info: "Link " + link + " or truncated frame",
+    flow: "",
+  };
+  const u = (i) => b[i] * 256 + b[i + 1],
+    hex = (i) => i.toString(16).padStart(2, "0"),
+    mac = (i) => Array.from(b.slice(i, i + 6), hex).join(":");
+  if (n < 0) return p;
+  if (!n && b.length === 0) return p;
+  if (link === 1) {
+    p.src = mac(6);
+    p.dst = mac(0);
+    f("Destination MAC", p.dst, 0, 6);
+    f("Source MAC", p.src, 6, 6);
+    for (let i = 14; i < n; i += 4) f("VLAN ID", u(i) & 4095, i, 2);
+    f("EtherType", "0x" + u(n - 2).toString(16), n - 2, 2);
+    p.proto = "ETH";
+    p.info = "Type 0x" + u(n - 2).toString(16);
+  }
+  const v = b[n] >> 4;
+  if (
+    link === 1 &&
+    u(n - 2) === 2054 &&
+    n + 28 <= b.length &&
+    u(n) === 1 &&
+    u(n + 2) === 2048 &&
+    b[n + 4] === 6 &&
+    b[n + 5] === 4
+  ) {
+    p.proto = "ARP";
+    p.src = b.slice(n + 14, n + 18).join(".");
+    p.dst = b.slice(n + 24, n + 28).join(".");
+    p.info = "Operation " + u(n + 6);
+    f("Operation", u(n + 6), n + 6, 2);
+    f("Sender IP", p.src, n + 14, 4);
+    f("Target IP", p.dst, n + 24, 4);
+    return p;
+  }
+  if (
+    ![4, 6].includes(v) ||
+    (link === 1 && u(n - 2) !== (v === 4 ? 2048 : 34525))
+  )
+    return p;
+  p.proto = "IPv" + v;
+  p.info = "Fragment, invalid length or truncated";
+  let t = layer(1);
+  if (t < 0) return p;
+  let w = v === 4 ? 4 : 16,
+    at = n + (v === 4 ? 12 : 8),
+    ip = (i) =>
+      v === 4
+        ? b.slice(i, i + 4).join(".")
+        : Array.from({ length: 8 }, (_, j) => u(i + 2 * j).toString(16)).join(
+            ":",
+          );
+  p.src = ip(at);
+  p.dst = ip(at + w);
+  f("Source IP", p.src, at, w);
+  f("Destination IP", p.dst, at + w, w);
+  let h = n + (v === 4 ? 8 : 7);
+  f(v === 4 ? "TTL" : "Hop limit", b[h], h, 1);
+  let proto = layer(3),
+    body = layer(2),
+    end = layer(4);
+  p.info = "IP protocol " + proto;
+  if (body < 0) {
+    p.info += " · invalid transport";
+    return p;
+  }
+  p.proto = { 6: "TCP", 17: "UDP", 1: "ICMP", 58: "ICMPv6" }[proto] || p.proto;
+  if (proto === 1 || proto === 58) {
+    p.info = `Type ${b[t]} code ${b[t + 1]}`;
+    f("Type", b[t], t, 1);
+    f("Code", b[t + 1], t + 1, 1);
+  }
+  if (proto !== 6 && proto !== 17) return p;
+  let sp = u(t),
+    dp = u(t + 2);
+  p.sp = sp;
+  p.dp = dp;
+  p.transport = p.proto;
+  p.flow = proto + " " + [p.src + "#" + sp, p.dst + "#" + dp].sort().join(" ");
+  f("Source port", sp, t, 2);
+  f("Destination port", dp, t + 2, 2);
+  p.info = sp + " → " + dp + " · " + (end - body) + " B";
+  if (proto === 6) {
+    let flags = ["FIN", "SYN", "RST", "PSH", "ACK", "URG", "ECE", "CWR"]
+      .filter((_, i) => b[t + 13] & (1 << i))
+      .join(" ");
+    f("Flags", flags || "none", t + 13, 1);
+    f("Sequence", u(t + 4) * 65536 + u(t + 6), t + 4, 4);
+    p.info += " " + flags;
+    let raw = b.subarray(body, Math.min(end, body + 128)),
+      cut = raw.findIndex((v) => v === 13 || v === 10),
+      prefix = raw.subarray(0, cut < 0 ? raw.length : cut),
+      line = Array.from(prefix, (v) =>
+        v >= 32 && v < 127 ? String.fromCharCode(v) : ".",
+      ).join("");
+    if (/^(GET |POST |HEAD |PUT |HTTP\/1\.)/.test(line)) {
+      p.proto = "HTTP";
+      p.info = line;
+      f("First line", line, body, Math.min(end - body, line.length));
+    }
+  }
+  if (
+    proto === 17 &&
+    [sp, dp].includes(53) &&
+    body + 12 <= end &&
+    u(body + 4) > 0
+  ) {
+    let i = body + 12,
+      q = [];
+    while (
+      i < end &&
+      b[i] &&
+      b[i] <= 63 &&
+      i + b[i] + 1 <= end &&
+      i < body + 267
+    ) {
+      let z = b[i++];
+      q.push(
+        Array.from(b.subarray(i, i + z), (v) =>
+          v > 32 && v < 127 && v !== 46 && v !== 92
+            ? String.fromCharCode(v)
+            : "\\" + v.toString().padStart(3, "0"),
+        ).join(""),
+      );
+      i += z;
+    }
+    if (i + 5 <= end && !b[i]) {
+      if (!q.length) q.push(".");
+      p.proto = "DNS";
+      p.info = (b[body + 2] & 128 ? "Response " : "Query ") + q.join(".");
+      f("DNS ID", u(body), body, 2);
+      f("Question", q.join("."), body + 12, i - body - 11);
+    }
+  }
+  if (end > body) f("Payload", `${end - body} bytes`, body, end - body);
+  return p;
+}
+function demo() {
+  const be = (n) => [n >> 8, n & 255],
+    le = (n) => [n, n >> 8, n >> 16, n >> 24],
+    a = [
+      ...le(0xa1b2c3d4),
+      2,
+      0,
+      4,
+      0,
+      ...Array(8).fill(0),
+      255,
+      255,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+    ],
+    txt = (s) => [...s].map((c) => c.charCodeAt(0));
+  let i = 0;
+  function frame(back, udp, flags, body) {
+    let s = [192, 0, 2, 14],
+      d = udp ? [192, 0, 2, 53] : [198, 51, 100, 27],
+      x = udp ? 53302 : 49155,
+      y = udp ? 53 : 80;
+    let tcp = udp
+      ? [...be(body.length + 8), 0, 0]
+      : [0, 0, 0, i, 0, 0, 0, 0, 80, flags, 32, 0, 0, 0, 0, 0];
+    let raw = [
+      2,
+      0,
+      0,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0,
+      0,
+      0,
+      1,
+      8,
+      0,
+      69,
+      0,
+      ...be(24 + tcp.length + body.length),
+      0,
+      i,
+      64,
+      0,
+      64,
+      udp ? 17 : 6,
+      0,
+      0,
+      ...(back ? d : s),
+      ...(back ? s : d),
+      ...be(back ? y : x),
+      ...be(back ? x : y),
+      ...tcp,
+      ...body,
+    ];
+    a.push(
+      ...le(1700000000),
+      ...le([0, 17300, 21200, 53000, 53500, 60200, 154500, 182000][i++]),
+      ...le(raw.length),
+      ...le(raw.length),
+      ...raw,
+    );
+  }
+  for (let r of [0, 1])
+    frame(r, true, 0, [
+      1,
+      2,
+      r ? 129 : 1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      ...txt("lab"),
+      7,
+      ...txt("example"),
+      0,
+      0,
+      1,
+      0,
+      1,
+    ]);
+  frame(0, false, 2, []);
+  frame(1, false, 18, []);
+  frame(0, false, 16, []);
+  frame(0, false, 24, txt("GET /index HTTP/1.1\r\nHost: lab.example\r\n\r\n"));
+  frame(1, false, 24, txt("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK"));
+  frame(1, false, 17, []);
+  return new Uint8Array(a);
+}
+
+    const $ = (id) => document.getElementById(id),
+      set = (id, v) => ($(id).textContent = v);
+    let all = [],
+      filtered = [],
+      page = 0,
+      selected = null,
+      flow = "",
+      offset = 0,
+      field = null,
+      epoch = 0;
+    function chart() {
+      let c = $("chart"),
+        w = (c.width = Math.max(1, c.clientWidth * 2));
+      c.height = 104;
+      let ctx = c.getContext("2d");
+      let bins = new Uint32Array(100),
+        min = Infinity,
+        max = -Infinity;
+      for (let p of all) {
+        min = Math.min(min, p.time);
+        max = Math.max(max, p.time);
+      }
+      for (let p of filtered)
+        bins[Math.floor((99 * (p.time - min)) / (max - min || 1))]++;
+      let high = Math.max(...bins, 1);
+      bins.forEach((v, i) => {
+        ctx.fillStyle = v ? "#59c8ae" : "#33494f";
+        ctx.fillRect(
+          (i * w) / 100,
+          104,
+          (w / 100) * 0.8,
+          -Math.max(3, (v * 98) / high),
+        );
+      });
+    }
+    function filter() {
+      let terms = $("filter").value.toLowerCase().trim().split(/\s+/);
+      const invalid = terms.find(
+        (q) =>
+          (/^(port|no):/.test(q) &&
+            (!/^(port|no):[0-9]+$/.test(q) ||
+              (q.startsWith("port:") && Number(q.slice(5)) > 65535))) ||
+          /^(proto|ip):$/.test(q),
+      );
+      $("filter").setAttribute("aria-invalid", String(!!invalid));
+      if (all.length)
+        set(
+          "err",
+          invalid
+            ? "Check your filter. Try port:53, proto:udp, ip:192.0.2.1 or no:1."
+            : "",
+        );
+      filtered = invalid
+        ? []
+        : all.filter(
+            (p) =>
+              (!flow || p.flow === flow) &&
+              terms.every((q) => {
+                let [k, ...v] = q.split(":"),
+                  x = v.join(":");
+                if (x) {
+                  if (k === "port") return [p.sp, p.dp].includes(Number(x));
+                  if (k === "ip") return p.src === x || p.dst === x;
+                  if (k === "proto")
+                    return (
+                      p.proto.toLowerCase() === x ||
+                      p.transport?.toLowerCase() === x
+                    );
+                  if (k === "no") return p.id === Number(x);
+                }
+                return [p.src, p.dst, p.proto, p.transport, p.info]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(q);
+              }),
+          );
+      page = 0;
+      draw();
+      chart();
+    }
+    function draw() {
+      let el = $("rows");
+      el.replaceChildren();
+      $("grid").scrollTop = 0;
+      for (let p of filtered.slice(page, page + 100)) {
+        let r = el.insertRow();
+        r.onclick = () => select(p);
+        for (let v of [
+          p.id,
+          (p.time - all[0].time).toFixed(6),
+          p.src,
+          p.dst,
+          p.proto,
+          p.bytes.length,
+          p.info,
+        ]) {
+          let c = r.insertCell();
+          if (c.cellIndex === 4) {
+            let tag = document.createElement("b");
+            tag.className = p.proto;
+            tag.textContent = v;
+            c.append(tag);
+          } else c.textContent = v;
+          c.title = v;
+        }
+      }
+      set(
+        "count",
+        filtered.length
+          ? `${page + 1}–${Math.min(page + 100, filtered.length)} of ${filtered.length} packets`
+          : "No matching packets",
+      );
+      $("prev").disabled = !page;
+      $("next").disabled = page + 100 >= filtered.length;
+      $("exportBtn").disabled = !filtered.length;
+      select(filtered[page]);
+    }
+    function select(p) {
+      selected = p;
+      field = null;
+      offset = 0;
+      Array.from($("rows").rows).forEach((r, i) => {
+        const active = filtered[page + i] === p;
+        r.classList.toggle("on", active);
+        r.setAttribute("aria-current", String(active));
+      });
+      $("flow").disabled = !flow && !p?.flow;
+      $("flow").classList.toggle("active", !!flow);
+      set("flow", flow ? "Show all flows" : "Isolate conversation");
+      set(
+        "detail",
+        p
+          ? `#${p.id}  /  ${p.proto}  ·  ${p.bytes.length} captured / ${p.total} original`
+          : "Select a packet",
+      );
+      $("fields").replaceChildren();
+      for (let a of p?.fields || []) {
+        let btn = document.createElement("button"),
+          label = document.createElement("span");
+        label.textContent = a[0];
+        btn.append(label, document.createTextNode(a[1]));
+        btn.className = "field";
+        btn.onclick = () => {
+          field = a;
+          offset = Math.floor(a[2] / 512) * 512;
+          for (let x of $("fields").children)
+            x.classList.toggle("on", x === btn);
+          bytes();
+        };
+        $("fields").append(btn);
+      }
+      bytes();
+    }
+    function bytes() {
+      let b = selected?.bytes || [],
+        el = $("hex");
+      el.replaceChildren();
+      el.scrollTop = 0;
+      let hi = Math.min(b.length, offset + 512);
+      set("windowLabel", b.length ? `${offset}–${hi - 1} / ${b.length} B` : "");
+      $("before").disabled = !offset;
+      $("after").disabled = hi >= b.length;
+      set(
+        "range",
+        field
+          ? `${field[0]} · bytes ${field[2]}–${field[2] + field[3] - 1}`
+          : "Frame bytes · click a decoded field",
+      );
+      for (let i = offset; i < hi; i += 16) {
+        let lbl = document.createElement("i");
+        lbl.textContent = i.toString(16).padStart(5, "0") + "  ";
+        el.append(lbl);
+        for (let ascii of [false, true]) {
+          for (let j = i; j < i + 16; j++) {
+            let v = b[j],
+              s =
+                v === undefined
+                  ? ascii
+                    ? " "
+                    : "   "
+                  : ascii
+                    ? v >= 32 && v <= 126
+                      ? String.fromCharCode(v)
+                      : "."
+                    : v.toString(16).padStart(2, "0") + " ";
+            if (field && j >= field[2] && j < field[2] + field[3]) {
+              let m = document.createElement("mark");
+              m.textContent = s;
+              el.append(m);
+            } else el.append(s);
+          }
+          el.append(ascii ? "\n" : "  ");
+        }
+      }
+      if (field && el.querySelector("mark"))
+        el.scrollTop = Math.max(
+          0,
+          el.querySelector("mark").offsetTop - el.offsetTop - 50,
+        );
+    }
+    function load(data, name) {
+      all = [];
+      flow = "";
+      $("filter").value = "";
+      set("err", "");
+      try {
+        if (data) all = decode(data);
+      } catch (e) {
+        set("err", e.message);
+      }
+      set("fileName", name);
+      set(
+        "summary",
+        all.length
+          ? `${all.length} packets · ${new Set(all.map((p) => p.flow).filter(Boolean)).size} conversations`
+          : "",
+      );
+      filter();
+    }
+    async function openFile(file) {
+      if (!file) return;
+      let id = ++epoch;
+      load(null, "Reading…");
+      try {
+        if (file.size > 33554432) throw Error("File exceeds 32 MiB");
+        let d = new Uint8Array(await file.arrayBuffer());
+        if (epoch === id) load(d, file.name);
+      } catch (e) {
+        if (epoch === id) {
+          load(null, "No file");
+          set("err", e.message);
+        }
+      }
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "/" && e.target !== $("filter")) {
+        e.preventDefault();
+        $("filter").focus();
+        $("filter").select();
+      }
+      if (e.key === "Escape" && e.target === $("filter")) {
+        e.preventDefault();
+        $("filter").value = "";
+        filter();
+        $("grid").focus();
+      }
+    });
+    $("filter").oninput = filter;
+    $("openBtn").onclick = () => $("file").click();
+    $("file").onchange = (e) => {
+      openFile(e.target.files[0]);
+      e.target.value = "";
+    };
+    window.ondragover = (e) => e.preventDefault();
+    window.ondrop = (e) => {
+      e.preventDefault();
+      openFile(e.dataTransfer.files[0]);
+    };
+    $("prev").onclick = () => {
+      page -= 100;
+      draw();
+    };
+    $("next").onclick = () => {
+      page += 100;
+      draw();
+    };
+    $("flow").onclick = () => {
+      flow = flow ? "" : selected.flow;
+      $("filter").value = "";
+      filter();
+    };
+    $("before").onclick = () => {
+      offset -= 512;
+      bytes();
+    };
+    $("after").onclick = () => {
+      offset += 512;
+      bytes();
+    };
+    $("clear").onclick = () => {
+      epoch++;
+      load(null, "Open or drop a capture");
+    };
+    $("demoBtn").onclick = () => {
+      epoch++;
+      load(demo(), "Synthetic demo · DNS to HTTP");
+    };
+    $("grid").onkeydown = (e) => {
+      if (!selected || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+      e.preventDefault();
+      let i = filtered.indexOf(selected) + (e.key === "ArrowDown" ? 1 : -1);
+      if (!filtered[i]) return;
+      if (i < page || i >= page + 100) {
+        page = Math.floor(i / 100) * 100;
+        draw();
+      }
+      select(filtered[i]);
+      $("rows").rows[i - page].scrollIntoView({ block: "nearest" });
+    };
+    $("exportBtn").onclick = () => {
+      let url = URL.createObjectURL(
+          new Blob(
+            [
+              JSON.stringify(
+                filtered.map(({ bytes, fields, flow, ...p }) => ({
+                  ...p,
+                  captured: bytes.length,
+                })),
+              ),
+            ],
+            { type: "application/json" },
+          ),
+        ),
+        a = document.createElement("a");
+      a.href = url;
+      a.download = "packetfolio-view.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
+    window.onresize = chart;
+    try {
+      init(Uint8Array.from(atob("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"), (c) => c.charCodeAt(0)));
+      $("demoBtn").click();
+    } catch (e) {
+      set("err", "WebAssembly unavailable: " + e.message);
+    }
+  </script>
+</html>

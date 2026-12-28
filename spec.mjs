@@ -1,0 +1,89 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+const x = { console, TextDecoder, Uint8Array, DataView, WebAssembly };
+vm.runInNewContext(readFileSync("parser.js", "utf8"), x);
+x.init(readFileSync("core.wasm"));
+let sample = x.decode(x.demo());
+assert.equal(sample.length, 8);
+assert.equal(sample[0].proto, "DNS");
+assert.equal(sample[0].info, "Query lab.example");
+assert.equal(sample[1].flow, sample[0].flow);
+assert.equal(sample[5].proto, "HTTP");
+for (const n of [0, 4, 17, 23, 26, x.demo().length - 1])
+  assert.throws(() => x.decode(x.demo().slice(0, n)));
+for (let p of sample)
+  for (let [k, v, i, n] of p.fields)
+    assert(i >= 0 && n > 0 && i + n <= p.bytes.length, k);
+if (process.argv[2]) {
+  let rows = x.decode(new Uint8Array(readFileSync(process.argv[2])));
+  assert.equal(rows.length, Number(process.argv[3]));
+  console.log(rows.map((p) => p.proto));
+}
+console.log("Capture tests passed");
+// Differential truncation and malformed-length coverage.
+let a = x.demo(),
+  ok = [];
+for (let i = 0; i < a.length; i++) {
+  try {
+    x.decode(a.slice(0, i));
+    ok.push(i);
+  } catch (e) {
+    assert.doesNotMatch(e.message, /out of bounds|unreachable/i);
+  }
+}
+assert.equal(ok.length, 7);
+let vlan = new Uint8Array(58);
+vlan.set([129, 0, 0, 7, 8, 0, 69, 0, 0, 40], 12);
+vlan[27] = 6;
+vlan[50] = 80;
+assert.equal(x.packet(vlan, 1, 0, 58, 1).proto, "TCP");
+let ipv6 = new Uint8Array(48);
+ipv6.set([96, 0, 0, 0, 0, 8, 17, 64]);
+ipv6[45] = 8;
+assert.equal(x.packet(ipv6, 101, 0, 48, 1).proto, "UDP");
+ipv6[6] = 44;
+assert.equal(x.packet(ipv6, 101, 0, 48, 1).proto, "IPv6");
+let arp = new Uint8Array(42);
+arp.set([8, 6, 0, 1, 8, 0, 6, 4], 12);
+assert.equal(x.packet(arp, 1, 0, 42, 1).proto, "ARP");
+let seed = 471;
+for (let i = 0; i < 1000; i++) {
+  let frame = new Uint8Array(i % 128);
+  for (let j = 0; j < frame.length; j++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    frame[j] = seed >>> 24;
+  }
+  if (frame.length > 14) frame.set(i % 2 ? [8, 0] : [134, 221], 12);
+  let p = x.packet(frame, 1, 0, frame.length, i);
+  for (let [, , at, n] of p.fields) assert(at + n <= frame.length);
+}
+console.log(
+  "Validated all",
+  a.length,
+  "demo prefixes plus VLAN, IPv6, ARP and 1000 seeded frames",
+);
+const rootQuestion = sample[0].bytes.slice();
+rootQuestion.set([0, 0, 2, 0, 1], 54);
+assert.equal(
+  x.packet(rootQuestion, 1, 0, rootQuestion.length, 1).info,
+  "Query .",
+);
+function words(...values) {
+  return values.flatMap((v) => [
+    v & 255,
+    (v >>> 8) & 255,
+    (v >>> 16) & 255,
+    v >>> 24,
+  ]);
+}
+const section = words(0x0a0d0d0a, 28, 0x1a2b3c4d, 1, -1, -1, 28),
+  iface = words(1, 44, 1, 65535, 65545, 3, 524302, -2, -1, 0, 44),
+  block = words(6, 32, 0, 0, 2500, 0, 0, 32);
+assert.equal(
+  x.decode(Uint8Array.from([...section, ...iface, ...block]))[0].time,
+  0.5,
+);
+assert.throws(() =>
+  x.decode(Uint8Array.from([...section, ...iface, ...section, ...block])),
+);

@@ -1,0 +1,62 @@
+namespace packetfolio
+
+fn be(d: [u8], i: u64) -> u64 { d[i].to_u64()*256+d[i+1].to_u64() }
+
+// selector 0: network, 1: transport, 2: body, 3: next protocol, 4: end.
+// Reject fragments and broken declared lengths rather than guessing a layer.
+@export("layer")
+pub fn layer(d: [u8], link: u32, selector: u32) -> u32 {
+    let bad: u32 = 0xffffffff
+    let n: u64 = 0
+    let typ: u64 = 0
+    if link == 1 {
+        if d.len()<14 { return bad }
+        n = 14
+        typ = be(d,12)
+        while typ == 33024 || typ == 34984 {
+            if n+4>d.len() || n>26 { return bad }
+            typ = be(d,n+2)
+            n += 4
+        }
+    } else if link == 101 && d.len()>0 {
+        if d[0]/16 == 4 { typ = 2048 } else if d[0]/16 == 6 { typ = 34525 }
+    } else { return bad }
+    if selector == 0 { return n.to_u32() }
+    let t: u64 = 0
+    let end: u64 = 0
+    let proto: u64 = 0
+    if typ == 2048 {
+        if n+20>d.len() || d[n]/16 != 4 { return bad }
+        t = n+(d[n].to_u64()%16)*4
+        end = n+be(d,n+2)
+        if t<n+20 || t>end || be(d,n+6)%16384 != 0 { return bad }
+        proto = d[n+9].to_u64()
+    } else if typ == 34525 {
+        if n+40>d.len() || d[n]/16 != 6 { return bad }
+        t = n+40
+        end = t+be(d,n+4)
+        proto = d[n+6].to_u64()
+        while proto==0 || proto==43 || proto==60 {
+            if t+2>end || end>d.len() { return bad }
+            proto = d[t].to_u64()
+            t += (d[t+1].to_u64()+1)*8
+        }
+        if proto==44 { return bad }
+    } else { return bad }
+    if t>end || end>d.len() { return bad }
+    if selector==1 { return t.to_u32() }
+    if selector==3 { return proto.to_u32() }
+    let body = t
+    if proto==6 {
+        if t+20>end { return bad }
+        body += (d[t+12].to_u64()/16)*4
+        if body<t+20 { return bad }
+    } else if proto==17 {
+        if t+8>end || be(d,t+4)<8 || t+be(d,t+4)>end { return bad }
+        end = t+be(d,t+4)
+        body += 8
+    } else if proto==1 || proto==58 { body += 4 }
+    if body>end { return bad }
+    if selector==4 { return end.to_u32() }
+    body.to_u32()
+}

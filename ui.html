@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  /><title>PacketFolio · Capture inspector</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #11191e;
+      color: #e7efef;
+      font:
+        14px "Segoe UI",
+        sans-serif;
+      --line: #314148;
+      --sea: #81ecce;
+      --mute: #a6bcc4;
+    }
+    header,
+    nav,
+    footer,
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 13px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    header {
+      background: #18242b;
+    }
+    strong {
+      font-size: 20px;
+      letter-spacing: -0.8px;
+    }
+    small,
+    footer,
+    #summary {
+      color: var(--mute);
+    }
+    small {
+      font:
+        12px Consolas,
+        monospace;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      padding: 8px 12px;
+      background: #1c2b32;
+      border: 1px solid #425861;
+      border-radius: 6px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    button:focus-visible {
+      border-color: var(--sea);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .primary,
+    button.active {
+      color: #102824;
+      background: var(--sea);
+      border-color: var(--sea);
+      font-weight: 600;
+    }
+    .push {
+      margin-left: auto;
+    }
+    input {
+      flex: 1;
+      min-width: 180px;
+      background: #0b1317;
+    }
+    main {
+      padding: 0 20px;
+    }
+    nav {
+      padding: 14px 0;
+    }
+    #chart {
+      width: 100%;
+      height: 52px;
+      display: block;
+    }
+    #err {
+      color: #ffac85;
+    }
+    #grid {
+      overflow: auto;
+      height: 34vh;
+      min-height: 220px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font:
+        13px Consolas,
+        monospace;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 7px 10px;
+      max-width: 330px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-bottom: 1px solid #25343c;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #1b2a31;
+      font-weight: 400;
+      color: var(--mute);
+    }
+    td:first-child,
+    td:nth-child(2) {
+      color: var(--mute);
+    }
+    tbody tr {
+      cursor: pointer;
+    }
+    tr:hover,
+    .field:hover {
+      background: #243c43;
+    }
+    tr.on,
+    .field.on {
+      background: #204840;
+      color: white;
+    }
+    b {
+      color: #88caff;
+    }
+    b.DNS {
+      color: #e9b8ff;
+    }
+    b.HTTP {
+      color: #ffcb83;
+    }
+    b.UDP {
+      color: #8ff0c1;
+    }
+    .bar {
+      padding: 10px 0;
+    }
+    section {
+      display: grid;
+      grid-template-columns: minmax(250px, 36%) 1fr;
+      border-bottom: 1px solid var(--line);
+    }
+    article {
+      padding: 0 14px 14px 0;
+      min-width: 0;
+    }
+    article + article {
+      border-left: 1px solid var(--line);
+      padding-left: 18px;
+    }
+    h3 {
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      color: var(--sea);
+    }
+    .field {
+      display: flex;
+      justify-content: space-between;
+      text-align: left;
+      gap: 12px;
+      width: 100%;
+      font:
+        13px Consolas,
+        monospace;
+      border: 0;
+      background: none;
+      padding: 5px;
+      overflow-wrap: anywhere;
+    }
+    .field span {
+      color: var(--mute);
+      flex-shrink: 0;
+    }
+    pre {
+      line-height: 1.8;
+      overflow: auto;
+      max-height: 330px;
+      min-height: 112px;
+    }
+    pre i {
+      color: #85a3b0;
+      font-style: normal;
+    }
+    mark {
+      background: #85e8c9;
+      color: #091c1b;
+    }
+    footer {
+      font-size: 12px;
+      border: 0;
+    }
+    #fileName {
+      overflow-wrap: anywhere;
+    }
+    #chartWrap {
+      margin-top: 6px;
+    }
+    #help {
+      line-height: 1.6;
+      color: var(--mute);
+    }
+    summary {
+      cursor: pointer;
+    }
+    svg {
+      color: var(--sea);
+    }
+    @media (max-width: 840px) {
+      section {
+        display: block;
+      }
+      article + article {
+        border: 0;
+        padding: 0;
+      }
+      main {
+        padding: 0 10px;
+      }
+      header {
+        padding: 10px;
+      }
+      .push {
+        margin-left: 0;
+      }
+      button {
+        min-height: 40px;
+      }
+      pre {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <svg
+      width="34"
+      height="32"
+      viewBox="0 0 34 32"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+    >
+      <path d="M1 8h18l7 7-7 7H6M6 14h10M6 28h16l10-10" /></svg
+    ><strong>PacketFolio</strong><small>OFFLINE / BLOOD + WASM</small
+    ><button id="demoBtn" class="push">Load demo</button
+    ><button id="clear">Clear</button
+    ><button id="openBtn" class="primary">Open capture</button
+    ><input type="file" hidden id="file" accept=".pcap,.pcapng,.cap" />
+  </header>
+  <main>
+    <div class="bar">
+      <span id="fileName"></span><span id="summary"></span
+      ><small class="push">PACKETS / TIME</small>
+    </div>
+    <div role="alert" id="err"></div>
+    <canvas
+      id="chart"
+      aria-label="Distribution of packets over capture time"
+    ></canvas>
+    <nav>
+      <input
+        type="search"
+        id="filter"
+        maxlength="256"
+        aria-label="Filter packets"
+        placeholder="Try port:53, proto:tcp, ip:192.0.2.1 or text…"
+      /><button id="flow">Isolate conversation</button
+      ><button id="exportBtn">Export view · JSON</button>
+    </nav>
+    <div id="grid" tabindex="0" aria-label="Packet list, arrow keys to select">
+      <table>
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>Δ start (s)</th>
+            <th>Source</th>
+            <th>Destination</th>
+            <th>Protocol</th>
+            <th>Bytes</th>
+            <th>Info</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="bar">
+      <span id="count" aria-live="polite"></span
+      ><button class="push" id="prev">Previous</button
+      ><button id="next">Next</button>
+    </div>
+    <section>
+      <article>
+        <h3 id="detail"></h3>
+        <div id="fields"></div>
+      </article>
+      <article>
+        <h3 id="range">Frame bytes</h3>
+        <pre id="hex"></pre>
+        <div class="bar">
+          <button id="before">Earlier bytes</button
+          ><button id="after">Later bytes</button
+          ><small id="windowLabel"></small>
+        </div>
+      </article>
+    </section>
+    <details id="help">
+      <summary>Filter syntax, limits and privacy</summary>
+      Drop an authorized pcap or pcapng here. Use space-separated terms (AND),
+      for example <code>tcp port:80</code>, <code>ip:192.0.2.14</code>,
+      <code>proto:dns</code> or <code>no:3</code>. Plain terms search the
+      summary and addresses. Click a field to highlight bytes. Conversation
+      means the same bidirectional endpoint pair and transport, not reassembly.
+      Timeline bars count visible packets. 32 MiB, 30,000 packets, 256 KiB per
+      frame. Unknown link types remain raw. No live capture or decryption.
+      Export includes addresses and summaries, potentially sensitive. No upload
+      or persistent storage by this page.
+    </details>
+  </main>
+  <footer>Local file only · No network requests · PacketFolio 1.0</footer>
+  <script>
+    /*PARSER*/
+    const $ = (id) => document.getElementById(id),
+      set = (id, v) => ($(id).textContent = v);
+    let all = [],
+      filtered = [],
+      page = 0,
+      selected = null,
+      flow = "",
+      offset = 0,
+      field = null,
+      epoch = 0;
+    function chart() {
+      let c = $("chart"),
+        w = (c.width = Math.max(1, c.clientWidth * 2));
+      c.height = 104;
+      let ctx = c.getContext("2d");
+      let bins = new Uint32Array(100),
+        min = Infinity,
+        max = -Infinity;
+      for (let p of all) {
+        min = Math.min(min, p.time);
+        max = Math.max(max, p.time);
+      }
+      for (let p of filtered)
+        bins[Math.floor((99 * (p.time - min)) / (max - min || 1))]++;
+      let high = Math.max(...bins, 1);
+      bins.forEach((v, i) => {
+        ctx.fillStyle = v ? "#59c8ae" : "#33494f";
+        ctx.fillRect(
+          (i * w) / 100,
+          104,
+          (w / 100) * 0.8,
+          -Math.max(3, (v * 98) / high),
+        );
+      });
+    }
+    function filter() {
+      let terms = $("filter").value.toLowerCase().trim().split(/\s+/);
+      const invalid = terms.find(
+        (q) =>
+          (/^(port|no):/.test(q) &&
+            (!/^(port|no):[0-9]+$/.test(q) ||
+              (q.startsWith("port:") && Number(q.slice(5)) > 65535))) ||
+          /^(proto|ip):$/.test(q),
+      );
+      $("filter").setAttribute("aria-invalid", String(!!invalid));
+      if (all.length)
+        set(
+          "err",
+          invalid
+            ? "Check your filter. Try port:53, proto:udp, ip:192.0.2.1 or no:1."
+            : "",
+        );
+      filtered = invalid
+        ? []
+        : all.filter(
+            (p) =>
+              (!flow || p.flow === flow) &&
+              terms.every((q) => {
+                let [k, ...v] = q.split(":"),
+                  x = v.join(":");
+                if (x) {
+                  if (k === "port") return [p.sp, p.dp].includes(Number(x));
+                  if (k === "ip") return p.src === x || p.dst === x;
+                  if (k === "proto")
+                    return (
+                      p.proto.toLowerCase() === x ||
+                      p.transport?.toLowerCase() === x
+                    );
+                  if (k === "no") return p.id === Number(x);
+                }
+                return [p.src, p.dst, p.proto, p.transport, p.info]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(q);
+              }),
+          );
+      page = 0;
+      draw();
+      chart();
+    }
+    function draw() {
+      let el = $("rows");
+      el.replaceChildren();
+      $("grid").scrollTop = 0;
+      for (let p of filtered.slice(page, page + 100)) {
+        let r = el.insertRow();
+        r.onclick = () => select(p);
+        for (let v of [
+          p.id,
+          (p.time - all[0].time).toFixed(6),
+          p.src,
+          p.dst,
+          p.proto,
+          p.bytes.length,
+          p.info,
+        ]) {
+          let c = r.insertCell();
+          if (c.cellIndex === 4) {
+            let tag = document.createElement("b");
+            tag.className = p.proto;
+            tag.textContent = v;
+            c.append(tag);
+          } else c.textContent = v;
+          c.title = v;
+        }
+      }
+      set(
+        "count",
+        filtered.length
+          ? `${page + 1}–${Math.min(page + 100, filtered.length)} of ${filtered.length} packets`
+          : "No matching packets",
+      );
+      $("prev").disabled = !page;
+      $("next").disabled = page + 100 >= filtered.length;
+      $("exportBtn").disabled = !filtered.length;
+      select(filtered[page]);
+    }
+    function select(p) {
+      selected = p;
+      field = null;
+      offset = 0;
+      Array.from($("rows").rows).forEach((r, i) => {
+        const active = filtered[page + i] === p;
+        r.classList.toggle("on", active);
+        r.setAttribute("aria-current", String(active));
+      });
+      $("flow").disabled = !flow && !p?.flow;
+      $("flow").classList.toggle("active", !!flow);
+      set("flow", flow ? "Show all flows" : "Isolate conversation");
+      set(
+        "detail",
+        p
+          ? `#${p.id}  /  ${p.proto}  ·  ${p.bytes.length} captured / ${p.total} original`
+          : "Select a packet",
+      );
+      $("fields").replaceChildren();
+      for (let a of p?.fields || []) {
+        let btn = document.createElement("button"),
+          label = document.createElement("span");
+        label.textContent = a[0];
+        btn.append(label, document.createTextNode(a[1]));
+        btn.className = "field";
+        btn.onclick = () => {
+          field = a;
+          offset = Math.floor(a[2] / 512) * 512;
+          for (let x of $("fields").children)
+            x.classList.toggle("on", x === btn);
+          bytes();
+        };
+        $("fields").append(btn);
+      }
+      bytes();
+    }
+    function bytes() {
+      let b = selected?.bytes || [],
+        el = $("hex");
+      el.replaceChildren();
+      el.scrollTop = 0;
+      let hi = Math.min(b.length, offset + 512);
+      set("windowLabel", b.length ? `${offset}–${hi - 1} / ${b.length} B` : "");
+      $("before").disabled = !offset;
+      $("after").disabled = hi >= b.length;
+      set(
+        "range",
+        field
+          ? `${field[0]} · bytes ${field[2]}–${field[2] + field[3] - 1}`
+          : "Frame bytes · click a decoded field",
+      );
+      for (let i = offset; i < hi; i += 16) {
+        let lbl = document.createElement("i");
+        lbl.textContent = i.toString(16).padStart(5, "0") + "  ";
+        el.append(lbl);
+        for (let ascii of [false, true]) {
+          for (let j = i; j < i + 16; j++) {
+            let v = b[j],
+              s =
+                v === undefined
+                  ? ascii
+                    ? " "
+                    : "   "
+                  : ascii
+                    ? v >= 32 && v <= 126
+                      ? String.fromCharCode(v)
+                      : "."
+                    : v.toString(16).padStart(2, "0") + " ";
+            if (field && j >= field[2] && j < field[2] + field[3]) {
+              let m = document.createElement("mark");
+              m.textContent = s;
+              el.append(m);
+            } else el.append(s);
+          }
+          el.append(ascii ? "\n" : "  ");
+        }
+      }
+      if (field && el.querySelector("mark"))
+        el.scrollTop = Math.max(
+          0,
+          el.querySelector("mark").offsetTop - el.offsetTop - 50,
+        );
+    }
+    function load(data, name) {
+      all = [];
+      flow = "";
+      $("filter").value = "";
+      set("err", "");
+      try {
+        if (data) all = decode(data);
+      } catch (e) {
+        set("err", e.message);
+      }
+      set("fileName", name);
+      set(
+        "summary",
+        all.length
+          ? `${all.length} packets · ${new Set(all.map((p) => p.flow).filter(Boolean)).size} conversations`
+          : "",
+      );
+      filter();
+    }
+    async function openFile(file) {
+      if (!file) return;
+      let id = ++epoch;
+      load(null, "Reading…");
+      try {
+        if (file.size > 33554432) throw Error("File exceeds 32 MiB");
+        let d = new Uint8Array(await file.arrayBuffer());
+        if (epoch === id) load(d, file.name);
+      } catch (e) {
+        if (epoch === id) {
+          load(null, "No file");
+          set("err", e.message);
+        }
+      }
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "/" && e.target !== $("filter")) {
+        e.preventDefault();
+        $("filter").focus();
+        $("filter").select();
+      }
+      if (e.key === "Escape" && e.target === $("filter")) {
+        e.preventDefault();
+        $("filter").value = "";
+        filter();
+        $("grid").focus();
+      }
+    });
+    $("filter").oninput = filter;
+    $("openBtn").onclick = () => $("file").click();
+    $("file").onchange = (e) => {
+      openFile(e.target.files[0]);
+      e.target.value = "";
+    };
+    window.ondragover = (e) => e.preventDefault();
+    window.ondrop = (e) => {
+      e.preventDefault();
+      openFile(e.dataTransfer.files[0]);
+    };
+    $("prev").onclick = () => {
+      page -= 100;
+      draw();
+    };
+    $("next").onclick = () => {
+      page += 100;
+      draw();
+    };
+    $("flow").onclick = () => {
+      flow = flow ? "" : selected.flow;
+      $("filter").value = "";
+      filter();
+    };
+    $("before").onclick = () => {
+      offset -= 512;
+      bytes();
+    };
+    $("after").onclick = () => {
+      offset += 512;
+      bytes();
+    };
+    $("clear").onclick = () => {
+      epoch++;
+      load(null, "Open or drop a capture");
+    };
+    $("demoBtn").onclick = () => {
+      epoch++;
+      load(demo(), "Synthetic demo · DNS to HTTP");
+    };
+    $("grid").onkeydown = (e) => {
+      if (!selected || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+      e.preventDefault();
+      let i = filtered.indexOf(selected) + (e.key === "ArrowDown" ? 1 : -1);
+      if (!filtered[i]) return;
+      if (i < page || i >= page + 100) {
+        page = Math.floor(i / 100) * 100;
+        draw();
+      }
+      select(filtered[i]);
+      $("rows").rows[i - page].scrollIntoView({ block: "nearest" });
+    };
+    $("exportBtn").onclick = () => {
+      let url = URL.createObjectURL(
+          new Blob(
+            [
+              JSON.stringify(
+                filtered.map(({ bytes, fields, flow, ...p }) => ({
+                  ...p,
+                  captured: bytes.length,
+                })),
+              ),
+            ],
+            { type: "application/json" },
+          ),
+        ),
+        a = document.createElement("a");
+      a.href = url;
+      a.download = "packetfolio-view.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
+    window.onresize = chart;
+    try {
+      init(Uint8Array.from(atob("WASM64"), (c) => c.charCodeAt(0)));
+      $("demoBtn").click();
+    } catch (e) {
+      set("err", "WebAssembly unavailable: " + e.message);
+    }
+  </script>
+</html>

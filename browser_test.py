@@ -1,0 +1,50 @@
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory(
+    dir=os.getenv("TMPDIR"), ignore_cleanup_errors=True
+) as t:
+    path = Path(t) / "exercise.html"
+    js = """<script>
+ function check(ok){if(!ok)throw Error('UI test failed')}
+ check(all.length===8);document.dispatchEvent(new KeyboardEvent('keydown',{key:'/'}));check(document.activeElement===$('filter'));$('filter').value='port:65536';filter();check(!filtered.length&&$('err').textContent);$('filter').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));check(filtered.length===8&&!$('err').textContent);$('filter').value='port:53';filter();check(filtered.length===2);
+ $('flow').click();check(filtered.length===2);$('flow').click();check(filtered.length===8);
+ $('rows').rows[5].click();check(selected.proto==='HTTP');$('fields').children[2].click();check($('hex').querySelectorAll('mark').length===4);
+ let buf=demo();load(buf.slice(0,-1),'broken');check(!all.length&&$('err').textContent.length>0&&!$('hex').textContent);
+ let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
+ </script>"""
+    path.write_text(
+        Path("PacketFolio.html")
+        .read_text(encoding="utf8")
+        .replace("</html>", js + "</html>"),
+        encoding="utf8",
+    )
+    exe = Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
+    cmd = [
+        exe,
+        "--headless",
+        "--no-first-run",
+        "--user-data-dir=" + t + "/profile",
+        "--window-size=1380,940",
+        "--hide-scrollbars",
+    ]
+    r = subprocess.run(
+        cmd + ["--dump-dom", path.as_uri()], capture_output=True, check=True, timeout=40
+    )
+    if b"<title>Verified</title>" not in r.stdout:
+        raise RuntimeError("UI failed")
+    print(
+        "Edge: demo, filter, flow toggle, HTTP, hex, broken capture, paging, clear passed"
+    )
+    subprocess.run(
+        cmd
+        + [
+            "--screenshot=" + str(Path("preview.png").resolve()),
+            Path("PacketFolio.html").resolve().as_uri(),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=40,
+    )
