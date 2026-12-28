@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+const x = { TextDecoder, Uint8Array, DataView, WebAssembly };
+vm.runInNewContext(readFileSync("parser.js", "utf8"), x);
+x.init(readFileSync("core.wasm"));
+const packets = x.decode(x.demo());
+assert.equal(typeof x.evidence, "function");
+assert.equal(packets[0].flow, packets[1].flow);
+assert.equal(x.evidence(packets).baseline, null);
+assert.equal(x.evidence(packets, []).newConversations, 2);
+const report = x.evidence(packets, packets.slice(0, 2));
+assert.equal(report.newPackets.join(","), "3,4,5,6,7,8");
+assert.equal(report.changes.find((r) => r.protocol === "HTTP").first, 6);
+assert.equal(x.evidence(packets, packets).newPackets.length, 0);
+assert.doesNotMatch(JSON.stringify(report), /example|192\.0|bytes":\[|GET /);
+console.log("Comparison and privacy checks passed");

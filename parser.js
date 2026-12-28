@@ -361,3 +361,32 @@ function demo() {
   frame(1, false, 17, []);
   return new Uint8Array(a);
 }
+// Only return counts, protocol enums and 1-based frame references. Never project free text.
+function evidence(current, baseline = null) {
+  const known = new Set((baseline || []).map((p) => p.flow).filter(Boolean));
+  const novel = baseline
+    ? current.filter((p) => p.flow && !known.has(p.flow))
+    : [];
+  const categories = new Set(
+    [...current, ...(baseline || [])].map((p) => p.proto),
+  );
+  return {
+    frames: current.length,
+    baseline: baseline?.length ?? null,
+    newConversations: new Set(novel.map((p) => p.flow)).size,
+    newPackets: novel.map((p) => p.id),
+    changes: Array.from(categories, (protocol) => {
+      const rows = current.filter((p) => p.proto === protocol);
+      const before = baseline
+        ? baseline.filter((p) => p.proto === protocol).length
+        : null;
+      return {
+        protocol,
+        before,
+        now: rows.length,
+        delta: baseline ? rows.length - before : null,
+        first: rows[0]?.id ?? null,
+      };
+    }),
+  };
+}

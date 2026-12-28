@@ -13,232 +13,320 @@
     }
     body {
       margin: 0;
-      background: #11191e;
-      color: #e7efef;
+      background: white;
+      color: #18263c;
       font:
         14px "Segoe UI",
         sans-serif;
-      --line: #314148;
-      --sea: #81ecce;
-      --mute: #a6bcc4;
+      --line: #d9dfe9;
+      --mute: #52637a;
+      --accent: #214fc6;
     }
     header,
     nav,
-    footer,
-    .bar {
+    .bar,
+    footer {
       display: flex;
+      gap: 8px;
       align-items: center;
-      gap: 10px;
       flex-wrap: wrap;
-      padding: 13px 20px;
-      border-bottom: 1px solid var(--line);
     }
     header {
-      background: #18242b;
+      padding: 12px 20px;
+      background: #14243e;
+      color: white;
     }
     strong {
-      font-size: 20px;
-      letter-spacing: -0.8px;
+      font-size: 19px;
+      letter-spacing: -0.6px;
     }
-    small,
-    footer,
-    #summary {
-      color: var(--mute);
+    svg {
+      color: #92bcff;
+      margin-right: 4px;
     }
-    small {
-      font:
-        12px Consolas,
-        monospace;
+    .push {
+      margin-left: auto;
     }
     button,
     input {
       font: inherit;
       color: inherit;
-      padding: 8px 12px;
-      background: #1c2b32;
-      border: 1px solid #425861;
-      border-radius: 6px;
+      background: white;
+      border: 1px solid #b8c4d6;
+      border-radius: 5px;
+      padding: 6px 11px;
+      min-height: 32px;
     }
-    button {
+    button,
+    summary,
+    tbody tr {
       cursor: pointer;
     }
-    button:hover,
-    button:focus-visible {
-      border-color: var(--sea);
+    header button {
+      background: transparent;
+      border-color: #61708a;
     }
-    button:disabled {
-      opacity: 0.45;
-      cursor: default;
-    }
-    .primary,
-    button.active {
-      color: #102824;
-      background: var(--sea);
-      border-color: var(--sea);
+    header .primary {
+      background: white;
+      color: #162743;
       font-weight: 600;
     }
-    .push {
-      margin-left: auto;
+    button:disabled {
+      opacity: 0.52;
+      cursor: default;
+    }
+    button:enabled:hover,
+    .field:hover,
+    tr:hover {
+      background: #edf3ff;
+      color: #14243e;
+    }
+    :focus-visible {
+      outline: 3px solid #4176ed;
+      outline-offset: -3px;
+    }
+    header :focus-visible {
+      outline-color: #85c7ff;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 238px minmax(0, 1fr);
+    }
+    aside {
+      background: #f4f6fa;
+      border-right: 1px solid var(--line);
+      padding: 18px 15px;
+      grid-row: 1/3;
+      overflow-wrap: anywhere;
+    }
+    aside h2 {
+      font-size: 12px;
+      color: var(--mute);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin: 0 0 10px;
+    }
+    aside h2:not(:first-child) {
+      margin-top: 26px;
+    }
+    #fileName {
+      font-weight: 600;
+      font-size: 16px;
+    }
+    #summary,
+    #baseName,
+    aside p,
+    small,
+    #count,
+    footer,
+    #help {
+      color: var(--mute);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    #summary,
+    #baseName {
+      display: block;
+      margin: 5px 0 12px;
+    }
+    aside button {
+      width: 100%;
+      margin-bottom: 5px;
+    }
+    #changes button,
+    .stats {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      text-align: right;
+      align-items: center;
+      padding: 7px 5px;
+      font-variant-numeric: tabular-nums;
+    }
+    #changes button {
+      background: none;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      margin: 0;
+    }
+    #changes button:hover {
+      background: #dce7ff;
+    }
+    .stats {
+      font-size: 12px;
+      color: var(--mute);
+    }
+    #changes span:first-child,
+    .stats span:first-child {
+      text-align: left;
+    }
+    #changes span:last-child {
+      color: #17459f;
+      font-weight: 600;
+    }
+    #work {
+      min-width: 0;
+    }
+    #chart {
+      display: block;
+      width: 100%;
+      height: 42px;
+      margin: 12px 0;
+    }
+    nav {
+      padding: 12px 15px;
     }
     input {
       flex: 1;
-      min-width: 180px;
-      background: #0b1317;
+      min-width: 160px;
     }
-    main {
-      padding: 0 20px;
-    }
-    nav {
-      padding: 14px 0;
-    }
-    #chart {
-      width: 100%;
-      height: 52px;
-      display: block;
-    }
-    #err {
-      color: #ffac85;
+    #err:not(:empty) {
+      padding: 10px 15px;
+      color: #882d12;
+      background: #fff0dc;
     }
     #grid {
       overflow: auto;
-      height: 34vh;
-      min-height: 220px;
+      height: 36vh;
+      min-height: 240px;
+      scroll-padding-top: 36px;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      font:
-        13px Consolas,
-        monospace;
       white-space: nowrap;
+      font:
+        14px Consolas,
+        monospace;
     }
-    td,
-    th {
+    th,
+    td {
       text-align: left;
-      padding: 7px 10px;
-      max-width: 330px;
+      border-bottom: 1px solid #e4e9f1;
+      padding: 7px 12px;
+      max-width: 340px;
       overflow: hidden;
       text-overflow: ellipsis;
-      border-bottom: 1px solid #25343c;
     }
     th {
       position: sticky;
       top: 0;
-      background: #1b2a31;
-      font-weight: 400;
-      color: var(--mute);
+      background: #edf1f7;
+      color: #43526a;
+      font: 600 13px "Segoe UI";
     }
     td:first-child,
     td:nth-child(2) {
       color: var(--mute);
     }
-    tbody tr {
-      cursor: pointer;
-    }
-    tr:hover,
-    .field:hover {
-      background: #243c43;
-    }
     tr.on,
     .field.on {
-      background: #204840;
-      color: white;
+      background: #deebff;
+      box-shadow: inset 3px 0 var(--accent);
     }
     b {
-      color: #88caff;
+      color: #17459f;
     }
     b.DNS {
-      color: #e9b8ff;
+      color: #694399;
     }
     b.HTTP {
-      color: #ffcb83;
-    }
-    b.UDP {
-      color: #8ff0c1;
+      color: #8b4317;
     }
     .bar {
-      padding: 10px 0;
+      padding: 7px 14px;
+      border-block: 1px solid var(--line);
+    }
+    .bar button {
+      padding: 4px 10px;
     }
     section {
       display: grid;
-      grid-template-columns: minmax(250px, 36%) 1fr;
-      border-bottom: 1px solid var(--line);
+      grid-template-columns: minmax(270px, 35%) minmax(0, 1fr);
     }
     article {
-      padding: 0 14px 14px 0;
       min-width: 0;
+      padding: 0 14px;
     }
     article + article {
       border-left: 1px solid var(--line);
-      padding-left: 18px;
     }
     h3 {
-      font-size: 13px;
-      letter-spacing: 0.3px;
-      color: var(--sea);
+      font-size: 14px;
+      font-weight: 600;
+      margin: 15px 0;
+    }
+    #fields {
+      max-height: 34vh;
+      overflow: auto;
     }
     .field {
       display: flex;
       justify-content: space-between;
-      text-align: left;
-      gap: 12px;
       width: 100%;
-      font:
-        13px Consolas,
-        monospace;
       border: 0;
-      background: none;
-      padding: 5px;
+      font: 14px Consolas;
+      text-align: left;
       overflow-wrap: anywhere;
+      gap: 8px;
+      padding: 6px;
     }
     .field span {
+      font: 13px "Segoe UI";
       color: var(--mute);
-      flex-shrink: 0;
+      flex: none;
     }
     pre {
-      line-height: 1.8;
+      font:
+        14px/1.85 Consolas,
+        monospace;
       overflow: auto;
-      max-height: 330px;
-      min-height: 112px;
+      max-height: 29vh;
+      min-height: 130px;
     }
     pre i {
-      color: #85a3b0;
+      color: #52637a;
       font-style: normal;
     }
-    mark {
-      background: #85e8c9;
-      color: #091c1b;
+    mark,
+    button.active {
+      background: var(--accent);
+      color: white;
     }
+    #help,
     footer {
-      font-size: 12px;
-      border: 0;
-    }
-    #fileName {
-      overflow-wrap: anywhere;
-    }
-    #chartWrap {
-      margin-top: 6px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
     }
     #help {
-      line-height: 1.6;
-      color: var(--mute);
+      grid-column: 1/-1;
     }
-    summary {
-      cursor: pointer;
+    #windowLabel {
+      margin-left: auto;
     }
-    svg {
-      color: var(--sea);
+    #work .bar:has(#count) {
+      background: #f7f9fc;
     }
-    @media (max-width: 840px) {
+    body {
+      min-height: 100vh;
+    }
+    @media (max-width: 1100px) {
       section {
         display: block;
       }
-      article + article {
-        border: 0;
-        padding: 0;
-      }
       main {
-        padding: 0 10px;
+        grid-template-columns: 204px minmax(0, 1fr);
+      }
+      aside {
+        padding: 14px 10px;
+      }
+    }
+    @media (max-width: 740px) {
+      main {
+        display: block;
+      }
+      aside {
+        border-bottom: 1px solid var(--line);
       }
       header {
         padding: 10px;
@@ -246,11 +334,14 @@
       .push {
         margin-left: 0;
       }
-      button {
-        min-height: 40px;
+      aside h2:not(:first-child) {
+        margin-top: 10px;
       }
-      pre {
-        font-size: 12px;
+      aside button {
+        width: auto;
+      }
+      #changes button {
+        width: 100%;
       }
     }
   </style>
@@ -264,68 +355,94 @@
       stroke-width="3"
     >
       <path d="M1 8h18l7 7-7 7H6M6 14h10M6 28h16l10-10" /></svg
-    ><strong>PacketFolio</strong><small>OFFLINE / BLOOD + WASM</small
+    ><strong>PacketFolio</strong
     ><button id="demoBtn" class="push">Load demo</button
     ><button id="clear">Clear</button
     ><button id="openBtn" class="primary">Open capture</button
     ><input type="file" hidden id="file" accept=".pcap,.pcapng,.cap" />
   </header>
   <main>
-    <div class="bar">
-      <span id="fileName"></span><span id="summary"></span
-      ><small class="push">PACKETS / TIME</small>
+    <aside>
+      <h2>Current capture</h2>
+      <div id="fileName"></div>
+      <span id="summary"></span
+      ><canvas
+        id="chart"
+        aria-label="Filtered packet counts over time"
+      ></canvas>
+      <h2>Baseline</h2>
+      <span id="baseName"></span><button id="compare">Choose baseline…</button
+      ><input
+        type="file"
+        id="baseline"
+        hidden
+        accept=".pcap,.pcapng,.cap"
+      /><button id="removeBase">Remove baseline</button>
+      <h2>Protocol changes</h2>
+      <div class="stats">
+        <span>Type</span><span>Base</span><span>Now</span><span>Diff</span>
+      </div>
+      <div id="changes"></div>
+      <p id="novel"></p>
+      <button id="newOnly">Show new flows</button>
+      <p>
+        Choose a protocol to jump to its first packet. A different port can
+        create a new flow.
+      </p>
+    </aside>
+    <div id="work">
+      <div role="alert" id="err"></div>
+      <nav>
+        <input
+          type="search"
+          id="filter"
+          maxlength="256"
+          aria-label="Filter packets"
+          placeholder="Try port:53, proto:tcp, ip:192.0.2.1 or text…"
+        /><button id="flow">Isolate conversation</button
+        ><button id="exportBtn">Export JSON</button>
+      </nav>
+      <div
+        id="grid"
+        tabindex="0"
+        aria-label="Packet list, arrow keys to select"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Time (s)</th>
+              <th>Source</th>
+              <th>Destination</th>
+              <th>Protocol</th>
+              <th>Bytes</th>
+              <th>Info</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="bar">
+        <span id="count" aria-live="polite"></span
+        ><button class="push" id="prev">Previous</button
+        ><button id="next">Next</button>
+      </div>
+      <section>
+        <article>
+          <h3 id="detail"></h3>
+          <div id="fields"></div>
+        </article>
+        <article>
+          <h3 id="range">Frame bytes</h3>
+          <pre id="hex"></pre>
+          <div class="bar">
+            <button id="before">Earlier bytes</button
+            ><button id="after">Later bytes</button
+            ><small id="windowLabel"></small>
+          </div>
+        </article>
+      </section>
     </div>
-    <div role="alert" id="err"></div>
-    <canvas
-      id="chart"
-      aria-label="Distribution of packets over capture time"
-    ></canvas>
-    <nav>
-      <input
-        type="search"
-        id="filter"
-        maxlength="256"
-        aria-label="Filter packets"
-        placeholder="Try port:53, proto:tcp, ip:192.0.2.1 or text…"
-      /><button id="flow">Isolate conversation</button
-      ><button id="exportBtn">Export view · JSON</button>
-    </nav>
-    <div id="grid" tabindex="0" aria-label="Packet list, arrow keys to select">
-      <table>
-        <thead>
-          <tr>
-            <th>No.</th>
-            <th>Δ start (s)</th>
-            <th>Source</th>
-            <th>Destination</th>
-            <th>Protocol</th>
-            <th>Bytes</th>
-            <th>Info</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-    <div class="bar">
-      <span id="count" aria-live="polite"></span
-      ><button class="push" id="prev">Previous</button
-      ><button id="next">Next</button>
-    </div>
-    <section>
-      <article>
-        <h3 id="detail"></h3>
-        <div id="fields"></div>
-      </article>
-      <article>
-        <h3 id="range">Frame bytes</h3>
-        <pre id="hex"></pre>
-        <div class="bar">
-          <button id="before">Earlier bytes</button
-          ><button id="after">Later bytes</button
-          ><small id="windowLabel"></small>
-        </div>
-      </article>
-    </section>
     <details id="help">
       <summary>Filter syntax, limits and privacy</summary>
       Drop an authorized pcap or pcapng here. Use space-separated terms (AND),
@@ -339,7 +456,7 @@
       or persistent storage by this page.
     </details>
   </main>
-  <footer>Local file only · No network requests · PacketFolio 1.0</footer>
+  <footer>Local file only · No network requests · PacketFolio 0.2.0</footer>
   <script>
     let wasm, ptr;
 function init(buf) {
@@ -704,6 +821,35 @@ function demo() {
   frame(1, false, 17, []);
   return new Uint8Array(a);
 }
+// Only return counts, protocol enums and 1-based frame references. Never project free text.
+function evidence(current, baseline = null) {
+  const known = new Set((baseline || []).map((p) => p.flow).filter(Boolean));
+  const novel = baseline
+    ? current.filter((p) => p.flow && !known.has(p.flow))
+    : [];
+  const categories = new Set(
+    [...current, ...(baseline || [])].map((p) => p.proto),
+  );
+  return {
+    frames: current.length,
+    baseline: baseline?.length ?? null,
+    newConversations: new Set(novel.map((p) => p.flow)).size,
+    newPackets: novel.map((p) => p.id),
+    changes: Array.from(categories, (protocol) => {
+      const rows = current.filter((p) => p.proto === protocol);
+      const before = baseline
+        ? baseline.filter((p) => p.proto === protocol).length
+        : null;
+      return {
+        protocol,
+        before,
+        now: rows.length,
+        delta: baseline ? rows.length - before : null,
+        first: rows[0]?.id ?? null,
+      };
+    }),
+  };
+}
 
     const $ = (id) => document.getElementById(id),
       set = (id, v) => ($(id).textContent = v);
@@ -731,7 +877,7 @@ function demo() {
         bins[Math.floor((99 * (p.time - min)) / (max - min || 1))]++;
       let high = Math.max(...bins, 1);
       bins.forEach((v, i) => {
-        ctx.fillStyle = v ? "#59c8ae" : "#33494f";
+        ctx.fillStyle = v ? "#214fc6" : "#b9c7df";
         ctx.fillRect(
           (i * w) / 100,
           104,
@@ -761,6 +907,7 @@ function demo() {
         ? []
         : all.filter(
             (p) =>
+              (!onlyNew || novelIds.has(p.id)) &&
               (!flow || p.flow === flow) &&
               terms.every((q) => {
                 let [k, ...v] = q.split(":"),
@@ -905,6 +1052,86 @@ function demo() {
           el.querySelector("mark").offsetTop - el.offsetTop - 50,
         );
     }
+    let onlyNew = false,
+      novelIds = new Set();
+    function compareAgainst(base, name) {
+      onlyNew = false;
+      $("newOnly").classList.remove("active");
+      $("newOnly").textContent = "Show new flows";
+      const report = evidence(all, base);
+      novelIds = new Set(report.newPackets);
+      set(
+        "baseName",
+        base ? name + " · " + base.length + " packets" : "No baseline selected",
+      );
+      $("removeBase").disabled = !base;
+      $("compare").disabled = !all.length;
+      $("newOnly").disabled = !novelIds.size;
+      set(
+        "novel",
+        base
+          ? `${report.newConversations} new flow${report.newConversations===1?"":"s"} · ${novelIds.size} packets`
+          : "Compare a second capture to find new TCP and UDP flows.",
+      );
+      $("changes").replaceChildren();
+      for (const r of report.changes) {
+        const b = document.createElement("button");
+        b.disabled = !r.first;
+        b.dataset.frame = r.first;
+        for (const v of [
+          r.protocol,
+          r.before ?? "–",
+          r.now,
+          r.delta === null ? "–" : r.delta > 0 ? "+" + r.delta : r.delta,
+        ]) {
+          const s = document.createElement("span");
+          s.textContent = v;
+          b.append(s);
+        }
+        b.onclick = () => {
+          resetView();
+          page = Math.floor((r.first - 1) / 100) * 100;
+          draw();
+          select(all[r.first - 1]);
+          $("grid").focus();
+          $("rows").rows[r.first - 1 - page].scrollIntoView({
+            block: "nearest",
+          });
+        };
+        $("changes").append(b);
+      }
+    }
+    function resetView(next = false) {
+      onlyNew = next;
+      $("newOnly").classList.toggle("active", next);
+      set("newOnly", next ? "Show all packets" : "Show new flows");
+      flow = "";
+      $("filter").value = "";
+      filter();
+    }
+    $("newOnly").onclick = () => resetView(!onlyNew);
+    $("compare").onclick = () => $("baseline").click();
+    $("removeBase").onclick = () => {
+      epoch++;
+      compareAgainst(null, "");
+      resetView();
+    };
+    $("baseline").onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file || !all.length) return;
+      const id = ++epoch;
+      try {
+        if (file.size > 33554432) throw Error("File exceeds 32 MiB");
+        const data = await file.arrayBuffer();
+        if (id !== epoch) return;
+        const base = decode(new Uint8Array(data));
+        compareAgainst(base, file.name);
+        resetView();
+      } catch (err) {
+        if (id === epoch) set("err", "Baseline unchanged: " + err.message);
+      }
+    };
     function load(data, name) {
       all = [];
       flow = "";
@@ -916,6 +1143,7 @@ function demo() {
         set("err", e.message);
       }
       set("fileName", name);
+      compareAgainst(null, "");
       set(
         "summary",
         all.length
@@ -991,7 +1219,8 @@ function demo() {
     };
     $("demoBtn").onclick = () => {
       epoch++;
-      load(demo(), "Synthetic demo · DNS to HTTP");
+      load(demo(), "DNS to HTTP · demo");
+      compareAgainst(all.slice(0, 2), "DNS only · demo");
     };
     $("grid").onkeydown = (e) => {
       if (!selected || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
