@@ -1,5 +1,38 @@
 # Hemaframe
 
+Find the conversation that changed, then check the bytes that prove it. Hemaframe is a local packet analyzer for Windows. Its native desktop, capture pipeline, CLI, comparison engine and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
+
+**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.1/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.1/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.1) · [Build and tests](native/README.md)
+
+**0.5.0-alpha.1 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
+
+![Frame 6 in the native desktop: destination port 80 selected alongside bytes 00 50](native/workspace.png)
+
+### Try it in the demo
+
+1. Type `http` and press Enter. Select frame 6, then **Destination port**. The highlighted `00 50` is port 80 in network byte order. Press **F2** to isolate the TCP stream. **Esc** clears the filter.
+2. **F4** opens your current trace. **F3** takes a baseline and shows frames from TCP or UDP conversations absent from it. A changed port counts as a new conversation. Check the excluded-frame warning before drawing conclusions.
+3. For an agent, run `hemaframe-cli.exe --mcp demo.pcap` through a trusted stdio client. Ask for matching frame IDs with `filter_frames`, then verify one with `frame_evidence`. The client cannot start capture, choose another file or retrieve raw payloads. Filter answers can still reveal sensitive metadata.
+
+### Record on an authorized interface
+
+Install [Npcap](https://npcap.com/#download) separately. Press **F5**, choose the interface with the arrow keys and enter a capture filter such as `udp port 53000`. Press **F5** again and choose a new local PCAP. Generate matching traffic. **F7** pauses the display, not recording. **F8** stops and **F9** reopens the file.
+
+![Generated loopback traffic in the downloaded app: one packet, three packets, two filtered matches and all three reopened](native/loopback.gif)
+
+*Four snapshots of a controlled loopback test, spaced for readability. No physical interface was recorded.*
+
+### What the alpha can handle
+
+Each saved packet adds one index entry. Changing a display filter checks indexed metadata instead of reading the entire file again. Three short loopback runs recorded all 40,000 tagged datagrams per run at roughly 16,000 packets/s. [Raw results, including the earlier loss and reproduction steps](native/README.md#controlled-capture-measurement). This measures a short local burst, not overall speed versus Wireshark.
+
+Live sessions stop at 100,000 packets or 64 MiB. Offline indexing is in memory, up to 250,000 records. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
+
+[Native guide](native/README.md) · [Apache-2.0](LICENSE) · [Stable releases](https://github.com/GourmetSushi/Hemaframe/releases/latest)
+
+<details>
+<summary>Earlier 0.4 beta and 0.3 stable: WinForms, web comparison and JavaScript MCP</summary>
+
 Inspect live packets on Windows, follow a TCP stream or compare two traces locally. The Blood CLI reads saved captures without Wireshark.
 
 **[Download Windows x64 live preview](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.4.0-beta.1/Hemaframe-windows-x64.zip)** · [CLI only](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.4.0-beta.1/Hemaframe-cli-windows-x64.zip) · [Checksums and release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.4.0-beta.1)
@@ -77,3 +110,5 @@ Optional: `python browser_test.py` drives Edge on Windows and refreshes the scre
 For desktop tests, extract the archive, then run `python offline_test.py path/to/Hemaframe.exe`. On a Windows host with Npcap, `python live_test.py path/to/Hemaframe.exe` explicitly starts loopback capture with a filter restricted to the test sockets. No network capture runs in hosted CI.
 
 Independent project, not affiliated with Wireshark. Apache-2.0 for original code; see `blood-notices/` for third-party terms.
+
+</details>
