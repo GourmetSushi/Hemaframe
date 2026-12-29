@@ -10,9 +10,16 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as tmp:
   main=attach(p)
   wait(lambda:status('Capture disabled'))
   assert not u.IsWindowEnabled(button('Start capture')),'Start enabled without driver'
-  click('Demo');wait(lambda:status('8 shown'));assert status('Destination port: 49155')
-  display=field('Display');setval(display,'tcp.port == 80 && http');click('Apply');wait(lambda:status('2 shown'))
-  assert status('Frame 7 ') and status('48 54 54 50')
+  click('Demo');wait(lambda:status('8 shown'))
+  display=field('Display')
+  def apply(expr,count):
+   setval(display,expr);click('Apply');wait(lambda:status(str(count)+' shown'))
+  # Assert exact frame contents independently of follow mode and current row.
+  apply('frame.number == 8',1)
+  wait(lambda:status('Frame 8 ') and status('Destination port: 49155'))
+  apply('tcp.port == 80 && http',2)
+  apply('http && frame.number == 7',1)
+  wait(lambda:status('Frame 7 ') and status('48 54 54 50'))
   setval(display,'tcp.port ==');click('Apply');wait(lambda:status('Invalid display filter'))
   click('Clear');wait(lambda:status('8 shown'));click('Demo');u.PostMessageW(main,16,0,0)
   assert p.wait(timeout=4)==0

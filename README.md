@@ -2,7 +2,9 @@
 
 Inspect live packets on Windows, follow a TCP stream or compare two traces locally. The Blood CLI reads saved captures without Wireshark.
 
-**[Windows downloads](https://github.com/GourmetSushi/Hemaframe/releases)** · [Quick start, commands and measurements](WORKBENCH.md)
+**[Download Windows x64 live preview](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.4.0-beta.1/Hemaframe-windows-x64.zip)** · [CLI only](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.4.0-beta.1/Hemaframe-cli-windows-x64.zip) · [Checksums and release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.4.0-beta.1)
+
+[Latest stable release](https://github.com/GourmetSushi/Hemaframe/releases/latest) · [Quick start](WORKBENCH.md) · [Filter measurements](BENCHMARKS.md)
 
 The live inspector is a **0.4 preview**. The older stable 0.3 ZIP has the record-then-open workbench. Extract the full preview ZIP and run **Hemaframe.exe**. The binaries are unsigned.
 
