@@ -1,0 +1,87 @@
+@repr(C) struct Rect { left:i32=0, top:i32=0, right:i32=0, bottom:i32=0 }
+@repr(C) struct Event { hwnd:u64=0, msg:u32=0, pad:u32=0, key:u64=0, data:u64=0, time:u32=0, x:i32=0, y:i32=0, extra:u32=0 }
+@repr(C) struct Picker {
+    size:u32=152, owner:u64=0, instance:u64=0, filter:u64=0, custom:u64=0,
+    max_custom:u32=0, index:u32=0, path:u64=0, max:u32=4096, name:u64=0, max_name:u32=0,
+    dir:u64=0, title:u64=0, flags:u32=0, offset:u16=0, ext:u16=0, suffix:u64=0, data:u64=0,
+    hook:u64=0, template:u64=0, more:u64=0, reserved:u32=0, extra:u32=0
+}
+extern service Win {
+ fn allocate(flags:u32,n:u64) -> u64 = "GlobalAlloc";
+ fn dispose_mem(addr:u64) -> u64 = "GlobalFree";
+ fn open(mut pick:Picker) -> i32 = "GetOpenFileNameA";
+ fn save(mut pick:Picker) -> i32 = "GetSaveFileNameA";
+
+ fn create(ex:u32,kind:std.ffi.CStr,title:std.ffi.CStr,style:u32,x:i32,y:i32,w:i32,h:i32,parent:u64,menu:u64,inst:u64,param:u64) -> u64 = "CreateWindowExA";
+ fn get(mut event:Event,hwnd:u64,lo:u32,hi:u32) -> i32 = "GetMessageA";
+ fn translate(event:Event) -> i32 = "TranslateMessage";
+ fn dispatch(event:Event) -> i64 = "DispatchMessageA";
+ fn exists(hwnd:u64) -> i32 = "IsWindow";
+ fn close(hwnd:u64) -> i32 = "DestroyWindow";
+ fn scale() -> i32 = "SetProcessDPIAware";
+ fn size(hwnd:u64,mut rect:Rect) -> i32 = "GetClientRect";
+ fn resize(hwnd:u64,x:i32,y:i32,w:i32,h:i32,paint:i32) -> i32 = "MoveWindow";
+ fn timer(hwnd:u64,id:u64,ms:u32,callback:u64) -> u64 = "SetTimer";
+ fn ticks() -> u64 = "GetTickCount64";
+ fn title(hwnd:u64,@ptr buf:[u8]) -> i32 = "SetWindowTextA";
+ fn dc(hwnd:u64) -> u64 = "GetDC";
+ fn release(hwnd:u64,dc:u64) -> i32 = "ReleaseDC";
+ fn buffer(dc:u64) -> u64 = "CreateCompatibleDC";
+ fn bitmap(dc:u64,w:i32,h:i32) -> u64 = "CreateCompatibleBitmap";
+ fn select(dc:u64,obj:u64) -> u64 = "SelectObject";
+ fn dispose(obj:u64) -> i32 = "DeleteObject";
+ fn free(dc:u64) -> i32 = "DeleteDC";
+ fn send(hwnd:u64,msg:u32,w:u64,l:u64) -> u64 = "SendMessageA";
+ fn brush(rgb:u32) -> u64 = "CreateSolidBrush";
+ fn fill(dc:u64,r:Rect,brush:u64) -> i32 = "FillRect";
+ fn color(dc:u64,rgb:u32) -> u32 = "SetTextColor";
+ fn bg(dc:u64,mode:i32) -> i32 = "SetBkMode";
+ fn font(height:i32,width:i32,esc:i32,angle:i32,weight:i32,italic:u32,under:u32,strike:u32,charset:u32,precision:u32,clip:u32,quality:u32,pitch:u32,name:std.ffi.CStr) -> u64 = "CreateFontA";
+ fn draw(dc:u64,@ptr text:[u8],len:i32,mut r:Rect,flags:u32) -> i32 = "DrawTextA";
+ fn module(handle:u64,@ptr mut name:[u8],n:u32) -> u32 = "GetModuleFileNameA";
+}
+fn rgb(color:u32) -> u32 { color%256*65536+color/256%256*256+color/65536 }
+fn box(dc:u64,x:i32,y:i32,w:i32,h:i32,color:u32) needs {Win} {
+ let brush=Win.brush(rgb(color))
+ let _r=Win.fill(dc,Rect {left:x,top:y,right:x+w,bottom:y+h},brush)
+ let _d=Win.dispose(brush)
+}
+fn label(dc:u64,font:u64,x:i32,y:i32,width:i32,color:u32,s:str) needs {Win} {
+ if s.is_empty() || width<4 { return }
+ let _f=Win.select(dc,font)
+ let _c=Win.color(dc,rgb(color))
+ let r=Rect {left:x,top:y,right:x+width,bottom:y+24}
+ let _n=Win.draw(dc,std.bytes.of_str(s),s.len().to_i32(),mut r,0x8824)
+}
+fn z(s:str) -> Vec<u8> { let v=std.bytes.of_str(s); v.push(0); v }
+fn demo_path() -> str needs {Win} {
+ let name=Vec.filled<u8>(4096,0)
+ let n=Win.module(0,mut name,4096).to_u64()
+ if n==0 || n>=4096 {return ""}
+ let cut:u64=0
+ for i in 0..n { if name[i]==92 { cut=i+1 } }
+ let dir=try {std.text.from_utf8_slice(name.view_of()[0..cut])?} catch {_=>{return ""}}
+ "${dir}demo.pcap"
+}
+fn ascii_at(ptr:u64,limit:u64) -> str needs {std.Unsafe} {
+    if ptr==0 {return ""}
+    let address=std.ffi.Ptr.from_raw<u8>(ptr)
+    let buf=std.bytes.Bytes.new()
+    for i in 0..limit {
+        let ch=address.read_at(i)
+        if ch==0 {return try {buf.to_str()?} catch {_=>{""}}}
+        if ch<32 || ch>126 {return ""}
+        buf.push_byte(ch)
+    }
+    ""
+}
+fn pick_file(hwnd:u64,save:bool) -> str needs {Win,std.Unsafe} {
+    let buf=Win.allocate(64,4096)
+    if buf==0 {return ""}
+    let pick=Picker {owner:hwnd,path:buf,flags:if save {0x8080c} else {0x8180c}}
+    let ok=if save {Win.save(mut pick)} else {Win.open(mut pick)}
+    let path=if ok==1 {ascii_at(buf,4096)} else {""}
+    let _free=Win.dispose_mem(buf)
+    if save && !path.is_empty() && !path.ends_with(".pcap") {return "$path.pcap"}
+    path
+}

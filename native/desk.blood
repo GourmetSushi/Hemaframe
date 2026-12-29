@@ -1,0 +1,151 @@
+struct Panel {
+    setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
+    raw:std.bytes.Bytes, page:u64=0, tab:u64=0, count:u64=0
+}
+fn bytes_for(mut p:Panel,b:Book) needs {std.sys.Fs} {
+    p.raw.clear()
+    if b.selected>=b.visible.len() { return }
+    let r=b.rows[b.visible[b.selected]]
+    let n=if r.size>16384 {16384} else {r.size}
+    try {
+        let file=std.sys.Fs.open(p.path,std.sys.OpenHow.Read)?
+        let got=try { std.sys.Fs.read_at(file,r.offset,n,mut p.raw)? } catch {_=>{0}}
+        std.sys.Fs.close(move file)?
+        if got!=n {p.raw.clear();p.note="Capture changed. Reopen it."}
+    } catch {_=>{p.note="Cannot read packet bytes"}}
+}
+fn hexbyte(n:u64) -> str {
+    let d="0123456789abcdef"
+    let a=n/16%16
+    let b=n%16
+    "${d[a..a+1]}${d[b..b+1]}"
+}
+fn showtime(stamp:str) -> str {
+    if stamp.len()<7 {return "--"}
+    let us=try {std.num.parse_u64(stamp)?} catch {_=>{return "--"}}
+    let sec=us/1000000
+    let mm="${100+sec/60%60}"
+    let ss="${100+sec%60}"
+    let ms="${1000+us/1000%1000}"
+    "${sec/3600%24}:${mm[1..3]}:${ss[1..3]}.${ms[1..4]}"
+}
+fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) needs {Win} {
+    let bg:u32=if p.light {0xf3f5f8} else {0x11151d}
+    let pane:u32=if p.light {0xffffff} else {0x181e28}
+    let line:u32=if p.light {0xdce1e8} else {0x303844}
+    let text:u32=if p.light {0x172337} else {0xe6eaf2}
+    let muted:u32=if p.light {0x47576d} else {0xa0aec2}
+    let accent:u32=if p.light {0xac1840} else {0xff758d}
+    let cyan:u32=if p.light {0x006761} else {0x6bd6c6}
+    let selected:u32=if p.light {0xfce4eb} else {0x412536}
+    box(dc,0,0,w,h,bg)
+    box(dc,0,0,w,54,pane)
+    box(dc,20,15,5,23,accent);box(dc,34,15,5,23,accent);box(dc,25,24,9,5,accent)
+    label(dc,bold,51,15,135,text,"HEMAFRAME")
+    label(dc,bold,192,15,78,text,"Packets")
+    label(dc,bold,296,15,86,muted,"Stream F2")
+    label(dc,bold,402,15,90,muted,"Compare F3")
+    box(dc,190+p.tab.to_i32()*105,51,65,3,accent)
+    label(dc,body,w-431,15,83,muted,if p.light {"Dark  F6"} else {"Light  F6"})
+    label(dc,bold,w-327,15,78,text,"Demo")
+    label(dc,bold,w-243,15,84,text,"Open  F4")
+    box(dc,w-144,11,126,32,0xb81e46)
+    label(dc,bold,w-123,15,103,0xffffff,if p.recording {"Stop     F8"} else if p.setup {"Start    F5"} else {"Capture  F5"})
+    if p.setup {
+        label(dc,bold,32,86,w-64,text,"CAPTURE   /   Local recording")
+        label(dc,body,32,126,175,muted,"Interface")
+        box(dc,213,120,w-246,36,pane)
+        label(dc,bold,228,126,w-475,text,p.adapter)
+        label(dc,body,w-245,126,210,cyan,"Change   /   Left or Right")
+        label(dc,body,32,180,175,muted,"Capture BPF")
+        box(dc,213,174,w-246,36,pane)
+        box(dc,213,174,3,36,cyan)
+        label(dc,mono,228,180,w-280,text,"${p.capture}_")
+        label(dc,body,215,226,w-250,muted,"Type a capture filter, e.g. udp port 53000. This controls what gets saved, not just what you see.")
+        label(dc,body,215,257,w-250,muted,"Only capture traffic you are authorized to inspect. Non-promiscuous mode. Stops at 100,000 packets or 64 MiB.")
+        box(dc,214,310,288,40,0xb81e46)
+        label(dc,bold,234,318,265,0xffffff,"Choose new PCAP and start     F5")
+        label(dc,body,534,318,200,muted,"Cancel     Esc")
+        label(dc,bold,215,377,w-260,accent,p.note)
+        return
+    }
+    box(dc,18,68,w-36,37,pane)
+    box(dc,18,68,3,37,if p.note=="Invalid filter" {accent} else {cyan})
+    label(dc,bold,33,74,82,cyan,"DISPLAY")
+    label(dc,mono,127,74,w-355,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Filter packets    e.g.  tcp && frame.cap_len >= 64"}} else {p.query.clone()})
+    label(dc,body,w-203,74,183,muted,"Enter   apply     Esc   clear")
+    let bottom=h-289
+    box(dc,0,118,w,32,pane)
+    let dst=if w<1100 {415} else {476}
+    let proto=dst+if w<1100 {155} else {212}
+    let cols=[22i32,96,241,dst,proto,proto+94,proto+165]
+    let titles=["NO.","TIME","SOURCE","DESTINATION","PROTOCOL","BYTES","DETAIL"]
+    for i in 0..7 {label(dc,bold,cols[i],122,105,muted,titles[i])}
+    let slots=if bottom>150 {(bottom-150)/28} else {0}
+    for j in 0..slots.to_u64() {
+        let pos=b.first+j
+        if pos>=b.visible.len() {break}
+        let id=b.visible[pos]
+        let row=b.rows[id]
+        let f=row.f
+        let y=150+j.to_i32()*28
+        if pos==b.selected {box(dc,0,y,w,28,selected);box(dc,0,y,3,28,accent)}
+        let tone=if f.label=="HTTP" {accent} else if f.transport=="UDP" {cyan} else {text}
+        label(dc,mono,22,y+2,65,muted,"${id+1}")
+        label(dc,mono,96,y+2,135,muted,showtime(row.stamp))
+        label(dc,mono,241,y+2,dst-253,text,f.src)
+        label(dc,mono,dst,y+2,proto-dst-10,text,f.dst)
+        label(dc,bold,proto,y+2,88,tone,f.label)
+        label(dc,mono,proto+94,y+2,65,text,"${row.size}")
+        label(dc,body,proto+165,y+2,w-proto-178,muted,if f.transport!="" {"${f.sp}  >  ${f.dp}     ${f.summary}"} else {f.summary.clone()})
+    }
+    if b.visible.is_empty() {label(dc,body,24,169,w-50,muted,"No matching packets. Press Esc to clear the filter or open a capture.")}
+    box(dc,0,bottom,w,254,pane)
+    box(dc,0,bottom,w,1,line)
+    let split=if w<1150 {355} else {w*38/100}
+    box(dc,split,bottom,1,254,line)
+    label(dc,bold,22,bottom+12,242,muted,"PACKET FIELDS")
+    label(dc,bold,split+22,bottom+12,130,muted,"HEX   /   ASCII")
+    if b.selected<b.visible.len() {
+        let id=b.visible[b.selected]
+        let row=b.rows[id]
+        let f=row.f
+        let y=bottom+47
+        label(dc,mono,split+164,bottom+12,w-split-190,muted,"frame ${id+1}    file +${row.offset}    ${row.size} B")
+        let titles2=["Frame ${id+1}    /    ${row.size} bytes","${f.network}     ${f.src}   >   ${f.dst}","${f.transport}     ${f.sp}   >   ${f.dp}","Source port                   ${f.sp}","Destination port           ${f.dp}","${f.label}    ${f.summary}"]
+        let starts=[0u64,f.net_at,f.trans_at,f.trans_at,f.trans_at+2,f.body]
+        let ends=[row.size,f.trans_at,f.body,f.trans_at+2,f.trans_at+4,f.end]
+        let field=if p.field<6 && f.transport!="" {p.field} else {0}
+        for j in 0..6 {
+            if j>0 && f.network=="" || j>1 && f.transport=="" {break}
+            let yy=y+j.to_i32()*30
+            if field==j {box(dc,12,yy-2,split-24,28,selected)}
+            let x=if j==3 || j==4 {51} else {24}
+            label(dc,if j==3 || j==4 {body} else {bold},x,yy,split-x-14,if field==j {accent} else {text},titles2[j])
+        }
+        let stride=if w-split>=692 {16u64} else {8u64}
+        for j in 0..8 {
+            let off=(j+p.page)*stride
+            if off>=p.raw.len() {break}
+            let yy=y+j.to_i32()*24
+            label(dc,mono,split+22,yy,56,muted,"${hexbyte(off/256)}${hexbyte(off)}")
+            for k in 0..stride {
+                let at=off+k
+                if at>=p.raw.len() {break}
+                let v=p.raw.view_of()[at].to_u64()
+                let x=split+82+k.to_i32()*27
+                let right=split+99+stride.to_i32()*27+k.to_i32()*9
+                let lit=field!=0 && at>=starts[field] && at<ends[field]
+                if lit {box(dc,x-3,yy,26,24,0xa61f44);box(dc,right,yy,10,24,0xa61f44)}
+                label(dc,mono,x,yy,24,if lit {0xffffff} else {text},hexbyte(v))
+                let chars=" ."
+                let ascii=if v>=32 && v<=126 {try {std.text.from_utf8_slice(p.raw.view_of()[at..at+1])?} catch {_=>{"."}}} else {chars[1..2].clone()}
+                label(dc,mono,right,yy,14,if lit {0xffffff} else {muted},ascii)
+            }
+        }
+    }
+    box(dc,0,h-35,w,1,line)
+    label(dc,bold,21,h-30,180,if p.recording {accent} else {cyan},if p.recording {"REC   ${b.visible.len()} / ${b.rows.len()}"} else {"${b.visible.len()} / ${b.rows.len()} packets"})
+    label(dc,mono,217,h-30,380,muted,"TCP  ${b.tcp}     UDP  ${b.udp}     ${b.bytes} B")
+    label(dc,body,615,h-30,w-630,if p.note=="Invalid filter" {accent} else {muted},p.note)
+}

@@ -5,7 +5,39 @@ fn u16(d:[u8],i:u64,le:bool) -> u64 {
 fn u32at(d:[u8],i:u64,le:bool) -> u64 {
     if le { u16(d,i,le)+65536*u16(d,i+2,le) } else { u16(d,i,le)*65536+u16(d,i+2,le) }
 }
-fn index(fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs {std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError} {
+// One row per accepted record. The desktop and metadata service never reparse on a filter change.
+struct Row { f:Frame, offset:u64, size:u64, stamp:str }
+struct Book {
+    rows:Vec<Row> = [], visible:Vec<u64> = [], terms:Vec<Term> = [], tcp:u64=0, udp:u64=0, bytes:u64=0,
+    selected:u64=0, first:u64=0, follow:bool=false, paused:bool=false
+}
+fn append_row(mut b:Book,move f:Frame,offset:u64,size:u64,stamp:str) {
+    let id=b.rows.len()
+    if f.transport=="TCP" { b.tcp+=1 }
+    if f.transport=="UDP" { b.udp+=1 }
+    b.bytes+=size
+    if !b.paused && accepts(b.terms,f,id+1,size) {
+        b.visible.push(id)
+        if b.follow { b.selected=b.visible.len()-1 }
+    }
+    b.rows.push(Row { f:move f, offset:offset, size:size, stamp:stamp.clone() })
+}
+fn refilter(mut b:Book,expr:str) -> bool {
+    let terms=Vec.new<Term>()
+    if !parse_filter(expr,mut terms) { return false }
+    b.terms=move terms
+    b.visible.clear()
+    b.paused=false
+    b.selected=0
+    b.first=0
+    for i in 0..b.rows.len() {
+        if accepts(b.terms,b.rows[i].f,i+1,b.rows[i].size) { b.visible.push(i) }
+    }
+    if b.follow && !b.visible.is_empty() { b.selected=b.visible.len()-1 }
+    true
+}
+fn summary(b:Book) -> str { "frames=${b.rows.len()} shown=${b.visible.len()} tcp=${b.tcp} udp=${b.udp} bytes=${b.bytes}" }
+fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs {std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError} {
     let outbound=Half {}
     let inbound=Half {}
     let first_peer=""
@@ -50,7 +82,7 @@ fn index(fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs {std.sys.Fs,st
         let cap:u64=0
         if !ng {
             if size-at<16 { return 2 }
-            if mode=="--inspect" {
+            if mode=="--inspect" || mode=="--session" {
                 let sec=u32at(buf,i,le)
                 let part=u32at(buf,i+4,le)
                 let us=if magic==0x4d3cb2a1 || magic==0xa1b23c4d {part/1000} else {part}
@@ -110,6 +142,11 @@ fn index(fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs {std.sys.Fs,st
                 f=analyze(packet,link,mut flows)
                 if f.transport=="TCP" && f.stream=="-" { return 4 }
             }
+            if mode=="--session" {
+                if count>250000 { return 4 }
+                append_row(mut book,move f,offset,cap,stamp)
+                continue
+            }
             if mode=="--follow" {
                 if f.transport!="TCP" || f.stream!=expr || f.body>=f.end { continue }
                 let peer="${f.src}:${f.sp}"
@@ -143,9 +180,20 @@ fn index(fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs {std.sys.Fs,st
     if out.len()>0 { std.sys.Stdio.write_out(out)? }
     0
 }
-pub fn main() -> u8 {
-    provide {std.sys.Host} {
+fn cli() -> u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Env} {
         let args=std.os.args()
+        if args.len()>=2 && args[1]=="--session" {
+            if args.len()>3 { return 2 }
+            let b=Book {}
+            let expr=if args.len()==3 { args[2].clone() } else { "" }
+            return try {
+                let status=load(mut b,args[0])?
+                if status!=0 { return status }
+                if !refilter(mut b,expr) { return 3 }
+                std.sys.Stdio.write_out("${summary(b)}\n")?
+                0
+            } catch { _ => { 2 } }
+        }
         if args.len()!=1 && args.len()!=3 && args.len()!=4 { return 2 }
         let mode=if args.len()>=3 { args[1].clone() } else { "index" }
         if mode!="index" && mode!="--analyze" && mode!="--follow" && mode!="--inspect" { return 3 }
@@ -158,9 +206,15 @@ pub fn main() -> u8 {
         let expr=if args.len()>=3 {args[2].clone()} else {""}
         try {
             let fd=std.sys.Fs.open(args[0],std.sys.OpenHow.Read)?
-            let status=try { index(fd,mode,expr,limit)? } catch { _ => { 2 } }
+            let b=Book {}
+            let status=try { index(mut b,fd,mode,expr,limit)? } catch { _ => { 2 } }
             std.sys.Fs.close(move fd)?
             status
         } catch { _ => { 2 } }
-    }
+}
+fn load(mut b:Book,path:str) -> u8 needs {std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError} {
+    let fd=std.sys.Fs.open(path,std.sys.OpenHow.Read)?
+    let status=try { index(mut b,fd,"--session","",0)? } catch { _ => { 2 } }
+    std.sys.Fs.close(move fd)?
+    status
 }

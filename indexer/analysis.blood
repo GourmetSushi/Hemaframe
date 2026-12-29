@@ -1,50 +1,82 @@
-// Native filters: AND binds tighter than OR. Parse before scanning, including empty traces.
-struct Term { name:str, value:str, invert:bool, first:bool }
-fn parse_filter(expr:str,mut terms:Vec<Term>) -> bool {
-    if expr.trim().is_empty() { return true }
-    if expr.len()>1024 { return false }
-    for group in expr.split("||") {
-        let first=true
-        for part in group.split("&&") {
-            let atom=part.trim()
-            let invert=atom.starts_with("!")
-            let body=if invert { atom[1..atom.len()].trim() } else { atom.clone() }
-            let pair=body.split("==")
-            if pair.len()>2 { return false }
-            let name=pair[0].trim()
-            let value=if pair.len()==2 {pair[1].trim()} else {""}
-            if name=="tcp.port" || name=="udp.port" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" {
-                let n=try { std.num.parse_u64(value)? } catch { _ => { return false } }
-                if name.ends_with(".port") && n>65535 { return false }
-                if "$n"!=value { return false }
-            } else if name=="ip.addr" {
-                let octets=value.split(".")
-                if octets.len()!=4 { return false }
-                for octet in octets {
-                    let n=try { std.num.parse_u64(octet)? } catch { _ => { return false } }
-                    if n>255 || "$n"!=octet { return false }
-                }
-            } else {
-                if pair.len()!=1 { return false }
-                if name!="dns" && name!="tcp" && name!="udp" && name!="http" && name!="tls" && name!="dhcp" && name!="arp" && name!="ip" && name!="ipv6" && name!="icmp" && name!="icmpv6" && name!="tcp.flags.syn" && name!="tcp.flags.reset" { return false }
-            }
-            terms.push(Term {name:name,value:value,invert:invert,first:first})
-            first=false
+// Compile to postfix once. A bounded stack avoids recursion during packet scans.
+struct Term { name:str, value:str="", op:str="", n:u64=0 }
+fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
+    let atom=expr.trim()
+    if atom.is_empty() || depth>32 || terms.len()>=128 { return false }
+    let level:u64=0
+    let split:u64=0
+    let logical=""
+    for i in 0..atom.len() {
+        let c=atom.byte(i)
+        if c>127 { return false }
+        if c==40 { level+=1 }
+        if c==41 { if level==0 { return false }; level-=1 }
+        if level==0 && i+1<atom.len() && (c==124 || c==38) && atom.byte(i+1)==c {
+            if c==124 || logical=="" { split=i; logical=if c==124 {"||"} else {"&&"} }
         }
     }
+    if level!=0 { return false }
+    if logical!="" {
+        if !emit(atom[0..split],depth+1,mut terms) || !emit(atom[split+2..atom.len()],depth+1,mut terms) { return false }
+        terms.push(Term {name:logical})
+        return true
+    }
+    if atom.starts_with("!") {
+        if !emit(atom[1..atom.len()],depth+1,mut terms) { return false }
+        terms.push(Term {name:"!"})
+        return true
+    }
+    if atom.starts_with("(") && atom.ends_with(")") { return emit(atom[1..atom.len()-1],depth+1,mut terms) }
+    let name=atom.clone()
+    let value=""
+    let op=""
+    for sign in ["==","!=",">=","<=",">","<"] {
+        let pair=atom.split(sign)
+        if pair.len()==2 { name=pair[0].trim(); value=pair[1].trim(); op=sign.clone(); break }
+    }
+    let number:u64=0
+    if name=="tcp.port" || name=="udp.port" || name=="tcp.srcport" || name=="tcp.dstport" || name=="udp.srcport" || name=="udp.dstport" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" {
+        number=try { std.num.parse_u64(value)? } catch { _ => { return false } }
+        if "$number"!=value || (name.ends_with("port") && number>65535) { return false }
+    } else if name=="ip.addr" || name=="ip.src" || name=="ip.dst" {
+        if op!="==" && op!="!=" { return false }
+        let octets=value.split(".")
+        if octets.len()!=4 { return false }
+        for octet in octets {
+            let n=try { std.num.parse_u64(octet)? } catch { _ => { return false } }
+            if n>255 || "$n"!=octet { return false }
+        }
+    } else {
+        if op!="" { return false }
+        if name!="dns" && name!="tcp" && name!="udp" && name!="http" && name!="tls" && name!="dhcp" && name!="arp" && name!="ip" && name!="ipv6" && name!="icmp" && name!="icmpv6" && name!="tcp.flags.syn" && name!="tcp.flags.reset" && name!="ntp" && name!="mdns" { return false }
+    }
+    terms.push(Term {name:name,value:value,op:op,n:number})
     true
+}
+fn parse_filter(expr:str,mut terms:Vec<Term>) -> bool {
+    expr.len()<=1024 && (expr.trim().is_empty() || emit(expr,0,mut terms))
+}
+fn cmp_num(a:u64,t:Term) -> bool {
+    if t.op=="==" {a==t.n} else if t.op=="!=" {a!=t.n} else if t.op==">" {a>t.n} else if t.op=="<" {a<t.n} else if t.op==">=" {a>=t.n} else {a<=t.n}
 }
 struct Frame {
     net_at:u64=0, trans_at:u64=0, label:str="RAW", network:str="", transport:str="", src:str="", dst:str="", sp:u64=0, dp:u64=0,
-    stream:str="-", seq:u64=0, flags:u8=0, body:u64=0, end:u64=0, summary:str=""
+    stream_id:u64=0, stream:str="-", seq:u64=0, flags:u8=0, body:u64=0, end:u64=0, summary:str=""
 }
 fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
     if terms.is_empty() { return true }
-    let ok=false
+    let stack=[false; 64]
+    let top:u64=0
     for testpart in terms {
-        if testpart.first { if ok { return true }; ok=true }
-        if !ok { continue }
         let k=testpart.name
+        if k=="!" { stack[top-1]=!stack[top-1]; continue }
+        if k=="||" || k=="&&" {
+            let a=stack[top-2]
+            let b=stack[top-1]
+            top-=1
+            stack[top-1]=if k=="||" {a||b} else {a&&b}
+            continue
+        }
         let v=testpart.value
         let yes=if k=="tcp" { f.transport=="TCP" }
             else if k=="udp" { f.transport=="UDP" }
@@ -52,15 +84,25 @@ fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
             else if k=="tcp.flags.reset" { f.transport=="TCP" && f.flags%8>=4 }
             else if k=="ip" { f.network=="IPv4" }
             else if k=="ipv6" { f.network=="IPv6" }
-            else if k=="ip.addr" { f.network=="IPv4" && (f.src==v || f.dst==v) }
-            else if k=="tcp.stream" { f.stream==v }
-            else if k=="frame.number" { "$id"==v }
-            else if k=="frame.cap_len" { "$size"==v }
-            else if k=="tcp.port" || k=="udp.port" { ((k=="tcp.port" && f.transport=="TCP") || (k=="udp.port" && f.transport=="UDP")) && ("${f.sp}"==v || "${f.dp}"==v) }
+            else if k=="ip.addr" || k=="ip.src" || k=="ip.dst" {
+                f.network=="IPv4" && (((k!="ip.dst" && f.src==v) || (k!="ip.src" && f.dst==v))!=(testpart.op=="!="))
+            }
+            else if k=="tcp.stream" { f.transport=="TCP" && cmp_num(f.stream_id,testpart) }
+            else if k=="frame.number" { cmp_num(id,testpart) }
+            else if k=="frame.cap_len" { cmp_num(size,testpart) }
+            else if k.ends_with("port") {
+                let ok=if k.starts_with("tcp.") { f.transport=="TCP" } else { f.transport=="UDP" }
+                let src=cmp_num(f.sp,testpart)
+                let dst=cmp_num(f.dp,testpart)
+                ok && (if k.ends_with("srcport") {src} else if k.ends_with("dstport") {dst} else if testpart.op=="!=" {src && dst} else {src || dst})
+            }
+            else if k=="ntp" { f.label=="NTP" }
+            else if k=="mdns" { f.label=="mDNS" }
             else { (k=="dns" && f.label=="DNS") || (k=="dhcp" && f.label=="DHCP") || (k=="http" && f.label=="HTTP") || (k=="tls" && f.label=="TLS") || (k=="arp" && f.label=="ARP") || (k=="icmp" && f.label=="ICMP") || (k=="icmpv6" && f.label=="ICMPv6") }
-        ok=yes!=testpart.invert
+        stack[top]=yes
+        top+=1
     }
-    ok
+    stack[0]
 }
 fn address(d:[u8],i:u64,v4:bool) -> str {
     if v4 { return "${d[i]}.${d[i+1]}.${d[i+2]}.${d[i+3]}" }
@@ -127,7 +169,7 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
             flows.ids.insert(key.clone(),flows.serial)
             flows.serial+=1
         } else if restart { return f }
-        if flows.ids.lookup(key) is .Some(id) { f.stream="$id" }
+        if flows.ids.lookup(key) is .Some(id) { f.stream_id=id; f.stream="$id" }
     }
     f.summary="${f.end-body} data bytes"
     let app=layer(d,link,5)

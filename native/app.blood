@@ -1,0 +1,233 @@
+fn open_book(mut b:Book,mut p:Panel,path:str) needs {std.sys.Fs,std.sys.Stdio} {
+    let next=Book {}
+    let code=try {load(mut next,path)?} catch {_=>{2}}
+    if code!=0 {p.note=if code==4 {"Limit: 250,000 records"} else {"Cannot open capture. Check format and permissions."};return}
+    b=move next
+    p.tab=0;p.applied="";p.path=path.clone()
+    p.query=""
+    p.page=0
+    p.field=4
+    p.note="Offline    /    Local analysis"
+    if b.rows.len()>5 { b.selected=5 }
+    bytes_for(mut p,b)
+}
+fn display(hwnd:u64,view:u64,w:i32,h:i32,b:Book,p:Panel) needs {Win} {
+    if w<=0 || h<=0 || w>8192 || h>8192 {return}
+    let screen=Win.dc(hwnd)
+    let dc=Win.buffer(screen)
+    let bmp=Win.bitmap(screen,w,h)
+    let old=Win.select(dc,bmp)
+    let body=Win.font(-15,0,0,0,400,0,0,0,1,0,0,5,0,c"Segoe UI")
+    let bold=Win.font(-15,0,0,0,600,0,0,0,1,0,0,5,0,c"Segoe UI Semibold")
+    let mono=Win.font(-15,0,0,0,400,0,0,0,1,0,0,5,0,c"Consolas")
+    let original=Win.select(dc,body)
+    let _mode=Win.bg(dc,1)
+    if w>=900 && h>=540 {draw_screen(dc,w,h,b,p,body,bold,mono)} else {
+        box(dc,0,0,w,h,0x151a21)
+        label(dc,bold,12,12,w-18,0xffffff,"Expand to 900 x 540 or larger. F8 stops recording.")
+    }
+    let _of=Win.select(dc,original)
+    let _ob=Win.select(dc,old)
+    let _a=Win.dispose(body);let _b=Win.dispose(bold);let _c=Win.dispose(mono)
+    let _free=Win.free(dc)
+    let _rel=Win.release(hwnd,screen)
+    let _move=Win.resize(view,0,0,w,h,0)
+    let previous=Win.send(view,0x172,0,bmp)
+    if previous!=0 {let _gone=Win.dispose(previous)}
+    let _title=Win.title(hwnd,z(if p.recording {"Hemaframe    /    ${b.visible.len()} shown    /    RECORDING    ${p.note}"} else {"Hemaframe    /    ${b.visible.len()} shown    /    ${p.note}"}))
+}
+fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
+    let _dpi=Win.scale()
+    let hwnd=Win.create(0,c"STATIC",c"Hemaframe",0x10cf0000,40,32,1320,810,0,0,0,0)
+    if hwnd==0 {return 6}
+    let view=Win.create(0,c"STATIC",c"",0x5800020e,0,0,100,100,hwnd,0,0,0)
+    if view==0 {return 6}
+    let _timer=Win.timer(hwnd,1,40,0)
+    let b=Book {}
+    let p=Panel {raw:std.bytes.Bytes.new()}
+    let live=Live {flows:Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()},path:target.clone(),rule:rule.clone()}
+    if target.is_empty() {open_book(mut b,mut p,path)} else {p.note="Ready: Loopback    $rule"}
+
+    let devices=Vec.new<Adapter>()
+    let adapter:u64=0
+    let prepared=!target.is_empty()
+    let event=Event {}
+    let w:i32=0
+    let h:i32=0
+    let dirty=true
+    while Win.exists(hwnd)!=0 {
+        let rect=Rect {}
+        let _rect=Win.size(hwnd,mut rect)
+        if w!=rect.right || h!=rect.bottom {w=rect.right;h=rect.bottom;dirty=true}
+        let slots=if h>=540 {((h-439)/28).to_u64()} else {1}
+        if dirty {
+            if b.selected<b.first { b.first=b.selected }
+            if b.selected>=b.first+slots { b.first=b.selected-slots+1 }
+            display(hwnd,view,w,h,b,p)
+            dirty=false
+        }
+        if Win.get(mut event,0,0,0)<=0 {break}
+        let msg=event.msg
+        let key=event.key
+        if msg==16 {break}
+        if msg==275 {
+            if live.handle!=0 {
+                let before=b.visible.len()
+                let reason=pump(mut live,mut b)
+                if !reason.is_empty() {
+                    shutdown(mut live);p.recording=false;p.note=reason.clone();dirty=true
+                } else if Win.ticks()>=live.refresh || b.visible.len()!=before {
+                    let ms=Win.ticks()-live.started+1
+                    live.refresh=Win.ticks()+250
+                    if live.stats!=0 {
+                        let counters=Vec.filled<u32>(16,0)
+                        if Driver.stats(live.stats,live.handle,mut counters)==0 {live.drops="${counters[1]}"}
+                    }
+                    let state=if b.paused {"PAUSED"} else {"LIVE"}
+                    p.note="$state   ${b.rows.len()} saved   ${ms/1000}s   ${b.rows.len()*1000/ms} pkt/s   ${b.bytes*1000/ms/1024} KiB/s   drops ${live.drops}"
+                    dirty=true
+                }
+                if before!=b.visible.len() && (b.follow || before==0) {bytes_for(mut p,b)}
+            }
+            continue
+        }
+        if msg==258 && p.setup {
+            if key==27 {p.setup=false;p.note="Offline    /    Setup cancelled"}
+            else if key==8 && !p.capture.is_empty() {p.capture=p.capture[0..p.capture.len()-1].clone()}
+            else if key>=32 && key<=126 && p.capture.len()<256 {
+                let ch=try {std.text.from_utf8_slice([key.to_u8()])?} catch {_=>{""}}
+                p.capture.push(ch)
+            }
+            dirty=true;continue
+        }
+        if msg==258 {
+            if key==13 {
+                if refilter(mut b,p.query) {p.tab=0;p.applied=p.query.clone();p.note="Filter applied";p.page=0;bytes_for(mut p,b)} else {p.note="Invalid filter"}
+            } else if key==27 {
+                p.query="";let _ok=refilter(mut b,"");p.applied="";p.tab=0;p.note="Filter cleared";bytes_for(mut p,b)
+            } else if key==8 && !p.query.is_empty() { p.query=p.query[0..p.query.len()-1].clone() }
+            else if key>=32 && key<=126 && p.query.len()<120 {
+                let ch=try {std.text.from_utf8_slice([key.to_u8()])?} catch {_=>{""}}
+                p.query.push(ch)
+            }
+            if live.handle!=0 && (key==13 || key==27) {live.refresh=0}
+            dirty=true
+            continue
+        }
+        if msg==256 || msg==522 || msg==513 {
+            let x=(event.data%65536).to_i32()
+            let y=(event.data/65536%65536).to_i32()
+            let click=msg==513
+            let starting=msg==256 && key==116 || click && y<54 && x>=w-144
+            if p.setup {
+                if click && y>=310 && y<=350 && x>=530 && x<=726 {p.setup=false;p.note="Offline";dirty=true;continue}
+                if !devices.is_empty() && (msg==256 && (key==37 || key==39) || click && y>=120 && y<156) {
+                    adapter=(adapter+if key==37 {devices.len()-1} else {1})%devices.len()
+                    p.adapter=devices[adapter].name.clone();p.note="Capture setup";dirty=true;continue
+                }
+                if !starting && !(click && y>=310 && y<=350 && x>=214 && x<=502) {
+                    if msg==256 {let _typed=Win.translate(event)}
+                    continue
+                }
+            }
+            let prev=b.selected
+            if msg==256 && key==119 || click && y<54 && x>=w-144 && live.handle!=0 {
+                if live.handle!=0 {
+                    shutdown(mut live);p.recording=false;p.note="Stopped    ${b.rows.len()} saved    F9 to reopen"
+                    if b.paused { let _ok=refilter(mut b,"");p.query="";bytes_for(mut p,b) }
+                }
+                dirty=true;continue
+            }
+            if msg==256 && key==118 && live.handle!=0 {
+                if b.paused {let _ok=refilter(mut b,p.applied);bytes_for(mut p,b)} else {b.paused=true}
+                live.refresh=0;continue
+            }
+            if msg==256 && key==120 && live.handle==0 && live.path!="" {open_book(mut b,mut p,live.path);dirty=true;continue}
+            if (starting || p.setup) && live.handle==0 {
+                if !prepared && !p.setup {
+                    devices=discover()
+                    p.setup=true;adapter=0
+                    for i in 0..devices.len() {if devices[i].name.starts_with("Loopback") {adapter=i}}
+                    p.adapter=if devices.is_empty() {"No interfaces: install Npcap or check permissions"} else {devices[adapter].name.clone()}
+                    p.note="Capture setup    /    ${p.adapter}";dirty=true;continue
+                }
+                if !prepared {
+                    if devices.is_empty() || p.capture.trim().is_empty() {p.note="Choose an interface and enter a BPF filter";dirty=true;continue}
+                    let chosen=pick_file(hwnd,true)
+                    if chosen.is_empty() {p.note="Save cancelled or unsupported file name";dirty=true;continue}
+                    live.path=chosen.clone();live.rule=p.capture.clone();live.device=devices[adapter].id.clone()
+                }
+                let error=begin(mut live)
+                if error!="" {shutdown(mut live);p.note=error.clone()} else {
+                    p.setup=false;p.tab=0;b=Book {follow:true};p.path=live.path.clone();p.recording=true;p.raw.clear();p.page=0;p.query="";p.applied="";p.field=4;p.note="F7 pause    F8 stop"
+                }
+                dirty=true;continue
+            }
+            if live.handle==0 && (msg==256 && key==115 || click && y<54 && x>=w-250 && x<w-144) {
+                let chosen=pick_file(hwnd,false)
+                if !chosen.is_empty() {open_book(mut b,mut p,chosen)}
+                dirty=true;continue
+            }
+            if msg==256 && key==114 || click && y<54 && x>=390 && x<469 {
+                if live.handle!=0 {p.note="Stop recording before choosing a baseline"}
+                else {
+                    let baseline=pick_file(hwnd,false)
+                    if !baseline.is_empty() {
+                        let delta=compare(mut b,baseline)
+                        if delta.is_empty() {p.note="Cannot read baseline"} else {
+                            p.tab=2;p.query="";p.applied="";p.page=0;p.note="New conversations   $delta    Esc to leave";bytes_for(mut p,b)
+                        }
+                    }
+                }
+                dirty=true;continue
+            }
+            if msg==256 && key==113 || click && y<54 && x>=285 && x<386 {
+                if b.selected<b.visible.len() {
+                    let stream=b.rows[b.visible[b.selected]].f.stream.clone()
+                    if stream!="-" {
+                        p.query="tcp.stream == $stream";p.applied=p.query.clone();p.tab=1
+                        let _ok=refilter(mut b,p.query);p.page=0;bytes_for(mut p,b);p.note="Stream $stream    /    ${b.visible.len()} packets    /    Esc to leave"
+                    } else {p.note="Select a TCP packet first"}
+                }
+                dirty=true;continue
+            }
+            if click && y<54 && x>=175 && x<280 {
+                p.tab=0;p.query="";p.applied="";let _ok=refilter(mut b,"");bytes_for(mut p,b);p.note="Packets";dirty=true;continue
+            }
+            if msg==256 && key==117 || click && y<54 && x>=w-431 && x<w-330 { p.light=!p.light }
+            if live.handle==0 && click && y<54 && x>=w-330 && x<w-250 {open_book(mut b,mut p,demo_path())}
+            if msg==256 && key==38 || msg==522 && key/65536%65536<32768 {if b.selected>0 {b.selected-=1}}
+            if msg==256 && key==40 || msg==522 && key/65536%65536>=32768 {if b.selected+1<b.visible.len() {b.selected+=1}}
+            if click && y>=150 && y<h-289 {
+                let row=b.first+((y-150)/28).to_u64()
+                if row<b.visible.len() {b.selected=row}
+            }
+            if click && y>=h-242 && y<h-50 && b.selected<b.visible.len() {
+                let split=if w<1150 {355} else {w*38/100}
+                let stride=if w-split>=692 {16i32} else {8i32}
+                if x<split {p.field=((y-h+242)/30).to_u64();p.page=0}
+                else {
+                    let right=split+99+stride*27
+                    let col=if x>=right {(x-right)/9} else if x>=split+82 {(x-split-82)/27} else {stride}
+                    let at=(p.page+((y-h+242)/24).to_u64())*stride.to_u64()+col.to_u64()
+                    if col<stride && at<p.raw.len() {
+                        let f=b.rows[b.visible[b.selected]].f
+                        p.field=if at<f.net_at || at>=f.end {0} else if at<f.trans_at {1} else if at<f.trans_at+2 {3} else if at<f.trans_at+4 {4} else if at<f.body {2} else {5}
+                    }
+                }
+            }
+            if prev!=b.selected {p.page=0;b.follow=false;bytes_for(mut p,b)}
+            if msg==256 && key==34 && (p.page+8)*(if w>=1150 {16} else {8})<p.raw.len() {p.page+=8}
+            if msg==256 && key==33 && p.page>=8 {p.page-=8}
+            if msg==256 {let _t=Win.translate(event)}
+            dirty=true
+            continue
+        }
+        let _dispatch=Win.dispatch(event)
+    }
+    shutdown(mut live)
+    let last=Win.send(view,0x172,0,0)
+    if last!=0 {let _gone=Win.dispose(last)}
+    let _close=Win.close(hwnd)
+    0
+}

@@ -1,0 +1,41 @@
+// Bidirectional transport conversations. A different ephemeral port is a different key.
+fn conversation(f:Frame) -> str {
+    if f.transport=="" {return ""}
+    let a="${f.src}#${f.sp}"
+    let b="${f.dst}#${f.dp}"
+    if a<b {"${f.transport}/$a/$b"} else {"${f.transport}/$b/$a"}
+}
+fn compare(mut current:Book,path:str) -> str needs {std.sys.Fs,std.sys.Stdio} {
+    let baseline=Book {}
+    let status=try {load(mut baseline,path)?} catch {_=>{2}}
+    if status!=0 {return ""}
+    let known=Map.new<str,u64>()
+    for row in baseline.rows {
+        let key=conversation(row.f)
+        if key!="" {known.insert(key,0)}
+    }
+    let found=Map.new<str,u64>()
+    current.visible.clear()
+    current.selected=0
+    current.first=0
+    for i in 0..current.rows.len() {
+        let key=conversation(current.rows[i].f)
+        if key!="" && !known.contains(key) {
+            current.visible.push(i)
+            found.insert(key,i)
+        }
+    }
+    let first=if current.visible.is_empty() {0} else {current.visible[0]+1}
+    "new_flows=${found.len()} frames=${current.visible.len()} first=$first"
+}
+fn compare_cmd(path:str,reference:str) -> u8 needs {std.sys.Fs,std.sys.Stdio} {
+    let b=Book {}
+    try {
+        let status=load(mut b,path)?
+        if status!=0 {return status}
+        let result=compare(mut b,reference)
+        if result=="" {return 2}
+        std.sys.Stdio.write_out("$result\n")?
+        0
+    } catch {_=>{2}}
+}

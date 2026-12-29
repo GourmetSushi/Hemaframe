@@ -1,0 +1,140 @@
+@repr(C) struct Bpf { n:u32=0, ins:u64=0 }
+extern service Driver {
+    @indirect fn find(fp:u64,mut head:u64,@ptr mut err:[u8]) -> i32;
+    @indirect fn free_devices(fp:u64,head:u64);
+    @indirect fn open(fp:u64,@ptr name:[u8],snap:i32,promisc:i32,timeout:i32,@ptr mut err:[u8]) -> u64;
+    @indirect fn close(fp:u64,p:u64);
+    @indirect fn compile(fp:u64,p:u64,mut program:Bpf,@ptr expr:[u8],optimize:i32,mask:u32) -> i32;
+    @indirect fn install(fp:u64,p:u64,mut program:Bpf) -> i32;
+    @indirect fn release(fp:u64,mut program:Bpf);
+    @indirect fn mode(fp:u64,p:u64,nonblock:i32,@ptr mut err:[u8]) -> i32;
+    @indirect fn link(fp:u64,p:u64) -> i32;
+    @indirect fn next(fp:u64,p:u64,mut head:u64,mut data:u64) -> i32;
+    @indirect fn stats(fp:u64,p:u64,@ptr mut counts:[u32]) -> i32;
+    fn create(@ptr path:[u8],access:u32,share:u32,attrs:u64,creation:u32,flags:u32,template:u64) -> u64 = "CreateFileA";
+    fn write(file:u64,@ptr data:[u8],n:u32,mut written:u32,overlapped:u64) -> i32 = "WriteFile";
+    fn finish(file:u64) -> i32 = "CloseHandle";
+    fn load_lib(path:std.ffi.CStr,file:u64,flags:u32) -> u64 = "LoadLibraryExA";
+    fn symbol(lib:u64,name:std.ffi.CStr) -> u64 = "GetProcAddress";
+    fn unload(lib:u64) -> i32 = "FreeLibrary";
+    @indirect fn version(fp:u64) -> u64;
+}
+fn driver_check() -> u8 needs {Driver,std.sys.Stdio} {
+    let lib=Driver.load_lib(c"Npcap\\wpcap.dll",0,0x800)
+    if lib==0 { return 5 }
+    let fp=Driver.symbol(lib,c"pcap_lib_version")
+    let ready=fp!=0 && Driver.version(fp)!=0
+    let _ok=Driver.unload(lib)
+    if !ready { return 5 }
+    try { std.sys.Stdio.write_out("Npcap ready\n")? } catch { _ => { return 2 } }
+    0
+}
+struct Live {
+    lib:u64=0, handle:u64=0, file:u64=0, close:u64=0, next:u64=0, stats:u64=0, started:u64=0,
+    path:str="", rule:str="", pos:u64=24, link:u32=0, device:str="\\Device\\NPF_Loopback",
+    flows:Tracker, drops:str="-", refresh:u64=0
+}
+fn write_bytes(file:u64,d:[u8]) -> bool needs {Driver} {
+    let n:u32=0
+    Driver.write(file,d,d.len().to_u32(),mut n,0)!=0 && n.to_u64()==d.len()
+}
+fn shutdown(mut s:Live) needs {Driver} {
+    if s.handle!=0 { Driver.close(s.close,s.handle); s.handle=0 }
+    if s.file!=0 { let _ok=Driver.finish(s.file); s.file=0 }
+    if s.lib!=0 { let _ok=Driver.unload(s.lib); s.lib=0 }
+}
+fn begin(mut s:Live) -> str needs {Driver,Win} {
+    if !s.path.ends_with(".pcap") || s.rule.trim().is_empty() {return "Choose a new .pcap and specify capture BPF"}
+    for i in 0..s.path.len() { if s.path.byte(i)>126 || s.path.byte(i)<32 {return "Use an ASCII capture path"} }
+    s.lib=Driver.load_lib(c"Npcap\\wpcap.dll",0,0x800)
+    let lib=s.lib
+    if lib==0 {return "Install Npcap from npcap.com"}
+    s.close=Driver.symbol(lib,c"pcap_close")
+    s.next=Driver.symbol(lib,c"pcap_next_ex")
+    s.stats=Driver.symbol(lib,c"pcap_stats")
+    let open=Driver.symbol(lib,c"pcap_open_live")
+    let compile=Driver.symbol(lib,c"pcap_compile")
+    let set=Driver.symbol(lib,c"pcap_setfilter")
+    let free=Driver.symbol(lib,c"pcap_freecode")
+    let mode=Driver.symbol(lib,c"pcap_setnonblock")
+    let link=Driver.symbol(lib,c"pcap_datalink")
+    if open==0 || s.next==0 || s.close==0 || compile==0 || set==0 || free==0 || mode==0 || link==0 { return "Update Npcap" }
+    let err=Vec.filled<u8>(256,0)
+    s.handle=Driver.open(open,z(s.device),65535,0,30,mut err)
+    let p=s.handle
+    if p==0 { return "Npcap: check adapter or permissions" }
+    let code=Bpf {}
+    if Driver.compile(compile,p,mut code,z(s.rule),1,0xffffffff)!=0 {return "Invalid BPF"}
+    let installed=Driver.install(set,p,mut code)
+    Driver.release(free,mut code)
+    if installed!=0 || Driver.mode(mode,p,1,mut err)!=0 {return "Npcap setup failed"}
+    let kind=Driver.link(link,p)
+    if kind!=0 && kind!=1 {return "Ethernet or loopback required"}
+    s.link=kind.to_u32()
+    let fd=Driver.create(z(s.path),0x40000000,1,0,1,128,0)
+    if fd==0xffffffffffffffff || fd==0 {return "Choose a new writable .pcap file"}
+    s.file=fd
+    let header=[212u8,195,178,161,2,0,4,0,0,0,0,0,0,0,0,0,255,255,0,0,s.link.to_u8(),0,0,0]
+    if !write_bytes(fd,header) {return "Cannot write PCAP header"}
+    s.pos=24
+    s.started=Win.ticks()
+    s.refresh=0
+    s.drops="-"
+    s.flows=Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()}
+    ""
+}
+// pcap_next_ex lends both pointers until the next call. Copy once, before any other pcap operation.
+fn pump(mut s:Live,mut b:Book) -> str needs {Driver,Win,std.Unsafe} {
+    let start=Win.ticks()
+    let chunk=Vec.with_capacity<u8>(2048)
+    for _i in 0..512 {
+        if Win.ticks()-start>=9 { break }
+        let head:u64=0
+        let data:u64=0
+        let rc=Driver.next(s.next,s.handle,mut head,mut data)
+        if rc==0 {break}
+        if rc!=1 || head==0 || data==0 {return "Device stopped"}
+        let hdr=std.ffi.Ptr.from_raw<u32>(head)
+        let n=hdr.read_at(2).to_u64()
+        if n>65535 || n>hdr.read_at(3).to_u64() {return "Invalid driver record"}
+        if s.pos+16+n>67108864 {return "64 MiB reached"}
+        let packet=std.ffi.Ptr.from_raw<u8>(data)
+        let raw=std.ffi.Ptr.from_raw<u8>(head)
+        chunk.clear()
+        for i in 0..16 {chunk.push(raw.read_at(i))}
+        for i in 0..n {chunk.push(packet.read_at(i))}
+        if !write_bytes(s.file,chunk) {return "Write failed: file may be incomplete"}
+        let stamp=hdr.read_at(0).to_u64()*1000000+hdr.read_at(1).to_u64()
+        let frame=analyze(chunk.view_of()[16..16+n],s.link,mut s.flows)
+        append_row(mut b,move frame,s.pos+16,n,"$stamp")
+        s.pos+=16+n
+        if b.rows.len()>=100000 {return "100000 packet limit"}
+    }
+    ""
+}
+
+struct Adapter { id:str, name:str }
+fn discover() -> Vec<Adapter> needs {Driver,std.Unsafe} {
+    let devices=Vec.new<Adapter>()
+    let lib=Driver.load_lib(c"Npcap\\wpcap.dll",0,0x800)
+    if lib==0 {return devices}
+    let find=Driver.symbol(lib,c"pcap_findalldevs")
+    let free=Driver.symbol(lib,c"pcap_freealldevs")
+    let err=Vec.filled<u8>(256,0)
+    let head:u64=0
+    if find!=0 && free!=0 && Driver.find(find,mut head,mut err)==0 {
+        let cursor=head
+        for _i in 0..128 {
+            if cursor==0 {break}
+            let node=std.ffi.Ptr.from_raw<u64>(cursor)
+            let id=ascii_at(node.read_at(1),512)
+            let name=ascii_at(node.read_at(2),512)
+            if id=="\\Device\\NPF_Loopback" {devices.push(Adapter {id:id.clone(),name:"Loopback   /   127.0.0.1"})}
+            else if id.starts_with("\\Device\\NPF_{") { devices.push(Adapter {id:id.clone(),name:if name=="" {id.clone()} else {name.clone()}}) }
+            cursor=node.read_at(0)
+        }
+        if head!=0 {Driver.free_devices(free,head)}
+    }
+    let _ok=Driver.unload(lib)
+    devices
+}

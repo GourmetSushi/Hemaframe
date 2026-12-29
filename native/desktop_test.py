@@ -1,0 +1,28 @@
+import ctypes as c,subprocess,sys,time,struct,os
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
+from ui_probe import attach,send,text,wait,u
+from ui_probe import windows,setval
+import tempfile
+if not __debug__:raise SystemExit('Run with assertions')
+exe=Path(sys.argv[1]).resolve();main=None
+with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
+ ref=Path(tmp)/'dns.pcap';ref.write_bytes((exe.parent/'demo.pcap').read_bytes()[:198])
+ p=subprocess.Popen([exe],cwd=tmp)
+ def key(n):assert u.PostMessageW(main,256,n,0)
+ def choose(path):
+  def edit():
+   for dlg in windows():
+    if dlg==main:continue
+    for h in windows(dlg):
+     cls=c.create_unicode_buffer(90);u.GetClassNameW(h,cls,90)
+     if cls.value=='Edit' and u.GetDlgCtrlID(h)==1148:return dlg,h
+  dlg,h=wait(edit);setval(h,str(path));assert text(h)==str(path);u.PostMessageW(dlg,273,1,0)
+ try:
+  main=attach(p);wait(lambda:'8 shown' in text(main));key(114);choose(ref)
+  wait(lambda:'new_flows=1 frames=6 first=3' in text(main));print(text(main))
+  key(115);choose(ref);wait(lambda:'2 shown' in text(main));print(text(main))
+ finally:
+  if main:u.PostMessageW(main,16,0,0)
+  try:assert p.wait(timeout=4)==0
+  except subprocess.TimeoutExpired:p.kill();p.wait();raise
