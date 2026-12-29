@@ -1,4 +1,5 @@
 struct Panel {
+    stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,
     bad_bpf:bool=false, segmented:bool=false, guard:u64=0, saved:str="", setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
     raw:std.bytes.Bytes, page:u64=0, tab:u64=0, count:u64=0
@@ -41,6 +42,38 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     let cyan:u32=if p.light {0x006761} else {0x6bd6c6}
     let selected:u32=if p.light {0xfce4eb} else {0x412536}
     box(dc,0,0,w,h,bg)
+    if p.show_stats {
+        box(dc,0,0,w,55,pane)
+        let modes=["Conversations","IP endpoints","Protocol layers","Traffic per second"]
+        for i in 0..4 {
+            let x=22+i.to_i32()*202
+            label(dc,bold,x,15,196,if i==p.mode {text} else {muted},modes[i])
+            if i==p.mode {box(dc,x,51,116,3,accent)}
+        }
+        label(dc,body,22,73,w-44,cyan,p.note)
+        let hints=["Transport tuple","IP address / both ends","Layer path / inclusive","From frame 1 / occupied bins"]
+        label(dc,bold,22,117,w-490,muted,hints[p.mode])
+        label(dc,bold,w-466,117,100,muted,if p.mode==1 {"Hits"} else {"Frames"})
+        label(dc,bold,w-360,117,135,muted,"Captured B")
+        label(dc,bold,w-220,117,90,muted,"First #")
+        label(dc,bold,w-126,117,113,muted,"vs peak")
+        let limit=((h-221)/27).to_u64()
+        let first=if p.focus_row>=limit {p.focus_row-limit+1} else {0}
+        for j in 0..limit {
+            let k=first+j
+            if k>=p.stats.names.len() {break}
+            let y=151+j.to_i32()*27
+            if k==p.focus_row {box(dc,12,y-1,w-24,27,selected)}
+            label(dc,mono,22,y,w-490,text,p.stats.names[k])
+            label(dc,mono,w-466,y,100,text,"${p.stats.counts[k]}")
+            label(dc,mono,w-360,y,135,text,"${p.stats.sizes[k]}")
+            label(dc,mono,w-220,y,90,cyan,"${p.stats.evidence[k]}")
+            box(dc,w-126,y+8,100,6,line)
+            box(dc,w-126,y+8,1+(99*p.stats.counts[k]/p.stats.peak).to_i32(),6,cyan)
+        }
+        label(dc,body,22,h-42,w-44,muted,"Left / Right   view      Up / Down   group      Enter   inspect first frame      Esc   return")
+        return
+    }
     if p.preview.active {
         let v=p.preview
         label(dc,bold,22,70,w-44,text,"TCP REASSEMBLY   /   First observed bytes     A = first payload sender     B = reverse")
@@ -95,7 +128,8 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,18,68,3,37,if p.note=="Invalid filter" {accent} else {cyan})
     label(dc,bold,33,74,82,cyan,"DISPLAY")
     label(dc,mono,127,74,w-355,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Filter packets    e.g.  tcp && frame.cap_len >= 64"}} else {p.query.clone()})
-    label(dc,body,w-203,74,183,muted,"Enter   apply     Esc   clear")
+    if !p.recording {label(dc,bold,w-203,74,90,cyan,"Stats F1")}
+    label(dc,body,w-112,74,100,muted,"Esc   clear")
     let bottom=h-289
     box(dc,0,118,w,32,pane)
     let dst=if w<1100 {415} else {476}

@@ -24,6 +24,10 @@ with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
   key(39);wait(lambda:'frame 7' in text(main));key(13);wait(lambda:'Evidence frame 7' in text(main))
   assert u.PostMessageW(main,258,27,0);wait(lambda:'8 shown' in text(main));key(114);choose(ref)
   wait(lambda:'new_flows=1 frames=6 first=3' in text(main));print(text(main))
+  key(112);wait(lambda:'Conversations    6 displayed    1 group    frame 3' in text(main))
+  for name in ('IP endpoints','Protocol layers','Traffic per second'):
+   key(39);wait(lambda:name in text(main))
+  key(13);wait(lambda:'Evidence frame 3' in text(main));print('PASS statistics on comparison and evidence jump')
   key(115);choose(ref);wait(lambda:'2 shown' in text(main));print(text(main))
   key(118);wait(lambda:'Index saved' in text(main))
   side=Path(str(ref)+'.hfi');assert side.is_file()
@@ -35,6 +39,12 @@ with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
    with ref.open('r+b'):pass
   except PermissionError:print('PASS active source protected against replacement')
   else:raise AssertionError('Current index permits same-size overwrite')
+  many=Path(tmp)/'many.pcap';record=ref.read_bytes()[24:111]
+  many.write_bytes(ref.read_bytes()[:24]+b''.join(record[:50]+struct.pack('!H',i)+record[52:] for i in range(1,32770)))
+  key(115);choose(many);wait(lambda:'32769 shown' in text(main));key(112);wait(lambda:'32768 groups' in text(main))
+  key(13);key(39);wait(lambda:'IP endpoints    32769 displayed    2 groups' in text(main))
+  key(37);wait(lambda:'32768 groups' in text(main));key(27);wait(lambda:'Back to packets' in text(main))
+  print('PASS oversized conversations do not block endpoint statistics')
  finally:
   if main:u.PostMessageW(main,16,0,0)
   try:assert p.wait(timeout=4)==0

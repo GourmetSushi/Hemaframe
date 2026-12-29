@@ -1,0 +1,38 @@
+fn summarize(mut t:Tallies,b:Book,mode:u64) -> bool {
+    if b.rows.is_empty() {return true}
+    let valid=true
+    let origin=try {std.num.parse_u64(b.rows[0].stamp)?} catch {_=>{valid=false;0}}
+    for i in b.visible {
+        let r=b.rows[i]
+        if !observe(mut t,mode,r.f,r.size,i+1,r.stamp,origin,valid) {return false}
+    }
+    true
+}
+fn stats_cmd(path:str,kind:str,query:str) -> u8 needs {std.sys.Fs,std.sys.Stdio} {
+    let mode:u64=if kind=="flows" {0} else if kind=="hosts" {1} else if kind=="layers" {2} else if kind=="seconds" {3} else {return 3}
+    let b=Book {}
+    try {
+        if load(mut b,path)?!=0 {return 2}
+        if !refilter(mut b,query) {return 3}
+        let t=Tallies {ids:Map.new<str,u64>()}
+        if !summarize(mut t,b,mode) {return 2}
+        for i in 0..t.names.len() {
+            std.sys.Stdio.write_out("${t.names[i]}\t${t.counts[i]}\t${t.sizes[i]}\t${t.evidence[i]}\n")?
+        }
+        0
+    } catch {_=>{2}}
+}
+fn stats_note(p:Panel,n:u64) -> str {
+    let names=["Conversations","IP endpoints","Protocol layers","Traffic per second"]
+    let unit=if p.stats.names.len()==1 {"group"} else {"groups"}
+    "${names[p.mode]}    $n displayed    ${p.stats.names.len()} $unit    frame ${p.stats.evidence[p.focus_row]}"
+}
+fn show_counts(mut p:Panel,b:Book,mode:u64) {
+    let t=Tallies {ids:Map.new<str,u64>()}
+    if b.visible.is_empty() {p.note="No displayed packets";return}
+    if !summarize(mut t,b,mode) {
+        p.stats=Tallies {ids:Map.new<str,u64>()};p.mode=mode;p.focus_row=0;p.show_stats=true
+        p.note="More than 32768 groups: switch views or narrow the filter";return
+    }
+    p.stats=move t;p.mode=mode;p.focus_row=0;p.show_stats=true;p.note=stats_note(p,b.visible.len())
+}

@@ -112,3 +112,21 @@ Windows 11, i5-12400F, native 0.5.0-alpha.1 and TShark 5.0.1 with name resolutio
 | 131,072 | 49,152 | TShark | 1547.133, 1545.151, 1568.435, 1656.898, 1539.562 | 1547.133 |
 
 The synthetic input repeats the same eight packets, including timestamps, TCP sequence numbers and tuples. This is deliberately low diversity. Output formats differ, Hemaframe emits extra columns, and TShark performs deeper analysis. These results describe one CLI query, not equivalent full dissection or GUI responsiveness.
+
+## Statistics
+
+Press F1 offline. F3 then F1 measures only the packets from new tuples, not all activity in the original file. Left/right changes view; up/down or Home/End selects a group. Enter takes you to its first displayed packet. Esc returns. The CLI equivalent for a filter is `hemaframe-cli.exe --stats demo.pcap flows "tcp"`. Use an empty query argument for all rows. TSV fields: group, observations, captured bytes, first frame number. No raw payload. Addresses are sensitive.
+
+- `flows`: bidirectional transport tuples, including reused connections together. Missing transport is a separate bucket.
+- `hosts`: both address occurrences count, even when equal. Missing pairs count once in a separate bucket.
+- `layers`: inclusive network, transport and recognized application paths, not a full dissector hierarchy. Do not sum across levels.
+- `seconds`: occupied one-second bins relative to capture frame 1, not the first matching frame. Missing timestamps and earlier timestamps have separate labels. No zero-filled intervals.
+
+First-observed order. Bars show relative counts. Maximum 32,768 groups per view; narrow the filter on overflow. Desktop work is synchronous. Counts use captured bytes, not original wire lengths. No expert diagnosis.
+
+`python native/stats_test.py CLI TSHARK` checks selected demo totals against four TShark reports, truncation and overflow. `python native/stats_bench.py CLI TSHARK` repeats the eight generated packets with identical timestamps, checks the shared one-bin frame/byte total against TShark 5.0.1 `-z io,stat,1` and times process start through output. One warmup, five samples in ms, Blood first. CLI workload only; TShark does deeper dissection. This does not measure real time-series diversity.
+
+| Frames | Blood samples (median) | TShark samples (median) |
+|---:|---|---|
+|1,024|10.900, 11.272, 10.868, 11.176, 11.756 (11.176)|139.671, 137.570, 140.400, 138.983, 140.735 (139.671)|
+|131,072|83.555, 82.974, 82.700, 84.346, 85.939 (83.555)|1096.563, 1187.844, 1099.291, 1098.549, 1085.995 (1098.549)|

@@ -13,3 +13,8 @@
 
 ### Paused capture and TCP isolation
 Stopping during display pause cleared visible filtering but retained stream mode. Two unrelated four-byte payloads appeared as one eight-byte reconstruction. Reset the applied query and tab together, and require one TCP stream ID across all preview rows. The dialog loopback test repeats F2, F7, F8, F2 on two connections and checks for exactly four bytes after reopening the preview.
+
+### Statistics limits apply per view
+The initial conversation query used to gate the entire workspace. With 32,769 tuples but two hosts this hid valid endpoint data. Enter statistics on overflow without retaining partial rows. Guard empty selection and test switching views at the limit and beyond it.
+
+The maximum unsigned timestamp is valid PCAPNG data, not a missing-value marker. Pass origin validity separately and test both maximum ticks and negative offsets. ICMP has no TCP/UDP tuple; count its protocol layer independently of port availability.

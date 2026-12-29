@@ -11,6 +11,9 @@ pub fn main() -> u8 {
         if cut.transport!="" {return 3}
     }
     let full=analyze(packet,101,mut flows)
+    let stats=Tallies {ids:Map.new<str,u64>()}
+    if !observe(mut stats,3,full,28,4,"2000000",1000000,true) || !observe(mut stats,3,full,28,8,"2500000",1000000,true) {return 8}
+    if stats.names[0]!="+1s" || stats.counts[0]!=2 || stats.sizes[0]!=56 || stats.evidence[0]!=4 {return 9}
     let plan=Half {}
     let one=Frame {seq:4294967295,body:1,end:4}
     if !remember(mut plan,one,24,6) {return 5}

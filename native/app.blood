@@ -57,7 +57,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     if view==0 {return 6}
     let timer=Win.timer(hwnd,1,40,0)
     let b=Book {}
-    let p=Panel {raw:std.bytes.Bytes.new(),preview:StreamView {}}
+    let p=Panel {stats:Tallies {ids:Map.new<str,u64>()},raw:std.bytes.Bytes.new(),preview:StreamView {}}
     let live=Live {flows:Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()},path:target.clone(),rule:rule.clone()}
     if target.is_empty() {open_book(mut b,mut p,path,false)} else {p.note="Ready: Loopback    $rule"}
 
@@ -113,6 +113,30 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 if before!=b.visible.len() && (live.handle==0 || (!b.follow && before==0)) {bytes_for(mut p,b)}
             }
             continue
+        }
+        if p.show_stats {
+            if msg==256 {
+                if key==13 && p.stats.evidence.is_empty() {continue}
+                if key==13 || key==27 || key==112 {
+                    let id=if p.stats.evidence.is_empty() {0} else {p.stats.evidence[p.focus_row]}
+                    p.stats=Tallies {ids:Map.new<str,u64>()};p.show_stats=false;p.note="Back to packets"
+                    if key==13 && id!=0 {
+                        for i in 0..b.visible.len() {if b.visible[i]+1==id {b.selected=i;break}}
+                        b.follow=false;p.page=0;p.field=0;bytes_for(mut p,b);p.note="Evidence frame $id"
+                    }
+                } else if key==37 || key==39 {
+                    let mode=(p.mode+if key==37 {3} else {1})%4
+                    show_counts(mut p,b,mode)
+                } else if !p.stats.names.is_empty() {
+                    if key==38 && p.focus_row>0 {p.focus_row-=1}
+                    if key==40 && p.focus_row+1<p.stats.names.len() {p.focus_row+=1}
+                    if key==36 {p.focus_row=0}
+                    if key==35 {p.focus_row=p.stats.names.len()-1}
+                    p.note=stats_note(p,b.visible.len())
+                }
+                dirty=true;continue
+            }
+            if msg==258 || msg==513 || msg==522 {continue}
         }
         if p.preview.active {
             if msg==256 {
@@ -183,6 +207,9 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                     if msg==256 {let _typed=Win.translate(event)}
                     continue
                 }
+            }
+            if live.handle==0 && (msg==256 && key==112 || click && y>=64 && y<102 && x>=w-203 && x<w-112) {
+                show_counts(mut p,b,0);dirty=true;continue
             }
             let prev=b.selected
             if msg==256 && key==119 || click && y<54 && x>=w-144 && live.handle!=0 {

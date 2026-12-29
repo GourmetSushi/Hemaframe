@@ -59,7 +59,7 @@ jobs:
             python $test indexer/build/app.exe
             if ($LASTEXITCODE -ne 0) { throw "Failed standalone $test" }
           }
-          foreach ($test in @('core/tcp_test.py','core/filter_test.py','core/fields_test.py','native/cache_test.py','native/core_test.py','native/regression.py','indexer/test.py')) {
+          foreach ($test in @('core/tcp_test.py','core/filter_test.py','core/fields_test.py','native/stats_test.py','native/cache_test.py','native/core_test.py','native/regression.py','indexer/test.py')) {
             python $test blood-native/hemaframe-cli.exe
             if ($LASTEXITCODE -ne 0) { throw "Failed $test" }
           }

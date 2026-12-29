@@ -1,10 +1,3 @@
-// Bidirectional transport conversations. A different ephemeral port is a different key.
-fn conversation(f:Frame) -> str {
-    if f.transport=="" {return ""}
-    let a="${f.src}#${f.sp}"
-    let b="${f.dst}#${f.dp}"
-    if a<b {"${f.transport}/$a/$b"} else {"${f.transport}/$b/$a"}
-}
 fn compare(mut current:Book,path:str) -> str needs {std.sys.Fs,std.sys.Stdio} {
     let baseline=Book {}
     let status=try {load(mut baseline,path)?} catch {_=>{2}}

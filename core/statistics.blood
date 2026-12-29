@@ -1,0 +1,49 @@
+// Bidirectional transport conversations. A different ephemeral port is a different key.
+fn conversation(f:Frame) -> str {
+    if f.transport=="" {return ""}
+    let a="${f.src}#${f.sp}"
+    let b="${f.dst}#${f.dp}"
+    if a<b {"${f.transport}/$a/$b"} else {"${f.transport}/$b/$a"}
+}
+// Pure aggregation in first-observed order; abort rather than omit excess keys.
+struct Tallies {
+    ids:Map<str,u64>, names:Vec<str> = [], counts:Vec<u64> = [], sizes:Vec<u64> = [], evidence:Vec<u64> = [], peak:u64=0
+}
+fn tally(mut t:Tallies,name:str,size:u64,id:u64) -> bool {
+    if t.ids.lookup(name) is .Some(i) {
+        t.counts[i]+=1;t.sizes[i]+=size
+        if t.counts[i]>t.peak {t.peak=t.counts[i]}
+    } else {
+        if t.names.len()>=32768 {return false}
+        t.ids.insert(name.clone(),t.names.len());t.names.push(name.clone())
+        t.counts.push(1);t.sizes.push(size);t.evidence.push(id)
+        if t.peak==0 {t.peak=1}
+    }
+    true
+}
+fn observe(mut t:Tallies,mode:u64,f:Frame,size:u64,id:u64,time:str,origin:u64,valid:bool) -> bool {
+    if mode==0 {
+        let key=conversation(f)
+        return tally(mut t,if key=="" {"[no transport tuple]"} else {key.clone()},size,id)
+    }
+    if mode==1 {
+        if f.src=="" || f.dst=="" {return tally(mut t,"[no IP pair]",size,id)}
+        if !tally(mut t,f.src,size,id) {return false}
+        return tally(mut t,f.dst,size,id)
+    }
+    if mode==2 {
+        if f.network=="" {return tally(mut t,f.label,size,id)}
+        if !tally(mut t,f.network,size,id) {return false}
+        if f.transport=="" {
+            if f.label=="ICMP" || f.label=="ICMPv6" {return tally(mut t,"${f.network}/${f.label}",size,id)}
+            return true
+        }
+        let path="${f.network}/${f.transport}"
+        if !tally(mut t,path,size,id) {return false}
+        if f.label!=f.transport {return tally(mut t,"$path/${f.label}",size,id)}
+        return true
+    }
+    let stamp=try {std.num.parse_u64(time)?} catch {_=>{return tally(mut t,"[no timestamp]",size,id)}}
+    if !valid || stamp<origin {return tally(mut t,"[before or missing origin]",size,id)}
+    tally(mut t,"+${(stamp-origin)/1000000}s",size,id)
+}
