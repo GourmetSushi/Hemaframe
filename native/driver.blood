@@ -1,5 +1,7 @@
 @repr(C) struct Bpf { n:u32=0, ins:u64=0 }
 extern service Driver {
+    fn drive(@ptr path:[u8]) -> u32 = "GetDriveTypeA";
+    fn attrs(@ptr path:[u8]) -> u32 = "GetFileAttributesA";
     @indirect fn find(fp:u64,mut head:u64,@ptr mut err:[u8]) -> i32;
     @indirect fn free_devices(fp:u64,head:u64);
     @indirect fn open(fp:u64,@ptr name:[u8],snap:i32,promisc:i32,timeout:i32,@ptr mut err:[u8]) -> u64;
@@ -43,9 +45,29 @@ fn shutdown(mut s:Live) needs {Driver} {
     if s.file!=0 { let _ok=Driver.finish(s.file); s.file=0 }
     if s.lib!=0 { let _ok=Driver.unload(s.lib); s.lib=0 }
 }
+// Refuse network/device namespaces, ADS, traversal and redirected parents before opening Npcap.
+fn local_output(path:str) -> bool needs {Driver} {
+    if path.len()<8 || path.len()>=260 || path.byte(1)!=58 || path.byte(2)!=92 {return false}
+    let first=path.byte(0)
+    if !(first>=65 && first<=90 || first>=97 && first<=122) {return false}
+    if Driver.drive(z(path[0..3]))!=3 {return false}
+    let start:u64=3
+    for i in 3..path.len()+1 {
+        if i==path.len() || path.byte(i)==92 {
+            if start==i || path.byte(i-1)==46 || path.byte(i-1)==32 {return false}
+            if i<path.len() {
+                let flags=Driver.attrs(z(path[0..i]))
+                if flags==0xffffffff || flags/1024%2!=0 || flags/16%2==0 {return false}
+            }
+            start=i+1
+        } else if path.byte(i)==58 || path.byte(i)==47 {return false}
+    }
+    true
+}
 fn begin(mut s:Live) -> str needs {Driver,Win} {
     if !s.path.ends_with(".pcap") || s.rule.trim().is_empty() {return "Choose a new .pcap and specify capture BPF"}
     for i in 0..s.path.len() { if s.path.byte(i)>126 || s.path.byte(i)<32 {return "Use an ASCII capture path"} }
+    if !local_output(s.path) {return "Choose a local fixed-drive file, not a link or share"}
     s.lib=Driver.load_lib(c"Npcap\\wpcap.dll",0,0x800)
     let lib=s.lib
     if lib==0 {return "Install Npcap from npcap.com"}
@@ -87,8 +109,8 @@ fn begin(mut s:Live) -> str needs {Driver,Win} {
 fn pump(mut s:Live,mut b:Book) -> str needs {Driver,Win,std.Unsafe} {
     let start=Win.ticks()
     let chunk=Vec.with_capacity<u8>(2048)
-    for _i in 0..512 {
-        if Win.ticks()-start>=9 { break }
+    for _i in 0..2048 {
+        if _i%32==0 && Win.ticks()-start>=12 { break }
         let head:u64=0
         let data:u64=0
         let rc=Driver.next(s.next,s.handle,mut head,mut data)

@@ -9,10 +9,12 @@ fn compare(mut current:Book,path:str) -> str needs {std.sys.Fs,std.sys.Stdio} {
     let baseline=Book {}
     let status=try {load(mut baseline,path)?} catch {_=>{2}}
     if status!=0 {return ""}
+    let excluded:u64=0
+    let skipped:u64=0
     let known=Map.new<str,u64>()
     for row in baseline.rows {
         let key=conversation(row.f)
-        if key!="" {known.insert(key,0)}
+        if key!="" {known.insert(key,0)} else {excluded+=1}
     }
     let found=Map.new<str,u64>()
     current.visible.clear()
@@ -20,13 +22,15 @@ fn compare(mut current:Book,path:str) -> str needs {std.sys.Fs,std.sys.Stdio} {
     current.first=0
     for i in 0..current.rows.len() {
         let key=conversation(current.rows[i].f)
-        if key!="" && !known.contains(key) {
+        if key=="" {skipped+=1;continue}
+        if !known.contains(key) {
             current.visible.push(i)
             found.insert(key,i)
         }
     }
     let first=if current.visible.is_empty() {0} else {current.visible[0]+1}
-    "new_flows=${found.len()} frames=${current.visible.len()} first=$first"
+    let status=if excluded>0 || skipped>0 {"incomplete baseline_excluded=$excluded current_excluded=$skipped    "} else {""}
+    "${status}new_flows=${found.len()} frames=${current.visible.len()} first=$first"
 }
 fn compare_cmd(path:str,reference:str) -> u8 needs {std.sys.Fs,std.sys.Stdio} {
     let b=Book {}

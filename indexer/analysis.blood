@@ -18,11 +18,13 @@ fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
     if level!=0 { return false }
     if logical!="" {
         if !emit(atom[0..split],depth+1,mut terms) || !emit(atom[split+2..atom.len()],depth+1,mut terms) { return false }
+        if terms.len()>=128 {return false}
         terms.push(Term {name:logical})
         return true
     }
     if atom.starts_with("!") {
         if !emit(atom[1..atom.len()],depth+1,mut terms) { return false }
+        if terms.len()>=128 {return false}
         terms.push(Term {name:"!"})
         return true
     }
@@ -50,6 +52,7 @@ fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
         if op!="" { return false }
         if name!="dns" && name!="tcp" && name!="udp" && name!="http" && name!="tls" && name!="dhcp" && name!="arp" && name!="ip" && name!="ipv6" && name!="icmp" && name!="icmpv6" && name!="tcp.flags.syn" && name!="tcp.flags.reset" && name!="ntp" && name!="mdns" { return false }
     }
+    if terms.len()>=128 {return false}
     terms.push(Term {name:name,value:value,op:op,n:number})
     true
 }
@@ -172,6 +175,23 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
         if flows.ids.lookup(key) is .Some(id) { f.stream_id=id; f.stream="$id" }
     }
     f.summary="${f.end-body} data bytes"
+    if proto==17 && (f.sp==123 || f.dp==123) && f.end-body>=48 {
+        let version=d[body]/8%8
+        let mode=d[body]%8
+        if (version==3 || version==4) && mode>=1 && mode<=5 && d[body+1]<=16 {
+            f.label="NTP"
+            f.summary="Version $version, mode $mode, stratum ${d[body+1]}"
+            return f
+        }
+    }
+    if proto==17 && (f.sp==5353 || f.dp==5353) {
+        let q=question(d,body,f.end).to_u64()
+        if q!=0 && be(d,body+2)/2048%16==0 && be(d,q+2)%32768==1 {
+            f.label="mDNS"
+            f.summary="Question type ${be(d,q)}, answers ${be(d,body+6)}"
+            return f
+        }
+    }
     let app=layer(d,link,5)
     if app==1 { f.label="TLS"; f.summary="Record type ${d[body]}, ${be(d,body+3)} bytes" }
     else if app==2 { f.label="HTTP"; f.summary=if d[body]==72 && d[body+1]==84 {"Response"} else {"Request"} }

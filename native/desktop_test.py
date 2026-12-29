@@ -22,6 +22,10 @@ with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
   main=attach(p);wait(lambda:'8 shown' in text(main));key(114);choose(ref)
   wait(lambda:'new_flows=1 frames=6 first=3' in text(main));print(text(main))
   key(115);choose(ref);wait(lambda:'2 shown' in text(main));print(text(main))
+  try:
+   with ref.open('r+b'):pass
+  except PermissionError:print('PASS active source protected against replacement')
+  else:raise AssertionError('Current index permits same-size overwrite')
  finally:
   if main:u.PostMessageW(main,16,0,0)
   try:assert p.wait(timeout=4)==0

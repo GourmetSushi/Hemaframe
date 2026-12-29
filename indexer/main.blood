@@ -5,6 +5,54 @@ fn u16(d:[u8],i:u64,le:bool) -> u64 {
 fn u32at(d:[u8],i:u64,le:bool) -> u64 {
     if le { u16(d,i,le)+65536*u16(d,i+2,le) } else { u16(d,i,le)*65536+u16(d,i+2,le) }
 }
+// PCAPNG IDB options: if_tsresol (9) and signed seconds if_tsoffset (14).
+struct Clock { units:u64=1000000, shift:u64=0, valid:bool=true }
+fn interface_clock(d:[u8],le:bool) -> Clock {
+    let c=Clock {}
+    let at:u64=0
+    while at<d.len() {
+        if d.len()-at<4 {return Clock {valid:false}}
+        let tag=u16(d,at,le)
+        let n=u16(d,at+2,le)
+        at+=4
+        if tag==0 {if n!=0 {c.valid=false};break}
+        if n>d.len()-at {return Clock {valid:false}}
+        if tag==9 {
+            if n!=1 {return Clock {valid:false}}
+            let format=d[at].to_u64()
+            let base:u64=if format>=128 {2} else {10}
+            c.units=1
+            for _i in 0..format%128 {
+                if c.units>std.u64.MAX/base {return Clock {valid:false}}
+                c.units*=base
+            }
+        } else if tag==14 {
+            if n!=8 {return Clock {valid:false}}
+            let a=u32at(d,at,le)
+            let b=u32at(d,at+4,le)
+            c.shift=if le {a+b*4294967296} else {b+a*4294967296}
+        }
+        at+=(n+3)/4*4
+    }
+    c
+}
+fn packet_time(clock:Clock,ticks:u64) -> str {
+    if !clock.valid {return "-"}
+    let sec=ticks/clock.units
+    let rem=ticks%clock.units
+    if clock.shift>9223372036854775807 {
+        let delta=std.u64.MAX-clock.shift+1
+        if delta>sec {return "-"}
+        sec-=delta
+    } else {
+        if sec>std.u64.MAX-clock.shift {return "-"}
+        sec+=clock.shift
+    }
+    if rem>std.u64.MAX/1000000 {return "-"}
+    let us=rem*1000000/clock.units
+    if sec>(std.u64.MAX-us)/1000000 {return "-"}
+    "${sec*1000000+us}"
+}
 // One row per accepted record. The desktop and metadata service never reparse on a filter change.
 struct Row { f:Frame, offset:u64, size:u64, stamp:str }
 struct Book {
@@ -44,6 +92,7 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
     let terms=Vec.new<Term>()
     if (mode=="--analyze" || mode=="--inspect") && !parse_filter(expr,mut terms) { return 3 }
     let flows=Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()}
+    let clocks=Vec.new<Clock>()
     let links=Vec.new<u32>()
     let size=std.sys.Fs.size(fd)?
     if limit>size { return 2 }
@@ -100,6 +149,7 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
                 le=bom==0x4d3c2b1a
                 interfaces=0
                 links.clear()
+                clocks.clear()
             }
             let length=u32at(buf,i+4,le)
             if length<12 || length%4!=0 || length>size-at { return 2 }
@@ -115,6 +165,15 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
                 if length<20 { return 2 }
                 if interfaces>=65536 { return 2 }
                 links.push(u16(buf,i+8,le).to_u32())
+                if mode=="--inspect" || mode=="--session" {
+                    if length>65556 {clocks.push(Clock {valid:false})}
+                    else if i+length<=buf.len() {clocks.push(interface_clock(buf.view_of()[i+16..i+length-4],le))}
+                    else {
+                        let opts=std.bytes.Bytes.new()
+                        if std.sys.Fs.read_at(fd,at+16,length-20,mut opts)?!=length-20 {return 2}
+                        clocks.push(interface_clock(opts,le))
+                    }
+                }
                 interfaces+=1
             } else if kind==6 || kind==2 {
                 if length<32 { return 2 }
@@ -122,6 +181,9 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
                 interface_id=iface
                 cap=u32at(buf,i+20,le)
                 if iface>=interfaces || cap>length-32 || cap>u32at(buf,i+24,le) { return 2 }
+                if mode=="--inspect" || mode=="--session" {
+                    stamp=packet_time(clocks[iface],u32at(buf,i+12,le)*4294967296+u32at(buf,i+16,le))
+                }
                 offset=at+28
             } else if kind==3 { return 2 }
             at+=length

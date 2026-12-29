@@ -3,7 +3,7 @@ import ctypes as c, subprocess, time, sys, socket, tempfile, secrets, os, struct
 from pathlib import Path
 if not __debug__: raise RuntimeError('Run without -O')
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
-from ui_probe import attach,click,wait,status,button,field,text,setval,u
+from ui_probe import windows,setval,attach,click,wait,status,button,field,text,setval,u
 def verify(blob,token,a,b):
  assert blob[:4]==bytes.fromhex('d4c3b2a1') and struct.unpack_from('<I',blob,20)[0]==0
  at=24
@@ -22,7 +22,16 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as tmp, socket.socket(
  a,b=tx.getsockname()[1],rx.getsockname()[1]
  path=Path(tmp)/'loop.pcap'
  rule=f'udp and src host 127.0.0.1 and dst host 127.0.0.1 and src port {a} and dst port {b}'
- p=subprocess.Popen([exe,'--prepare-loopback',path,str(a),str(b)],cwd=tmp)
+ normal="--dialog" in sys.argv
+ p=subprocess.Popen([exe] if normal else [exe,'--prepare-loopback',path,str(a),str(b)],cwd=tmp)
+ def choose(path):
+  def edit():
+   for dlg in windows():
+    if dlg==main:continue
+    for h in windows(dlg):
+     cls=c.create_unicode_buffer(90);u.GetClassNameW(h,cls,90)
+     if cls.value=='Edit' and u.GetDlgCtrlID(h) in (1001,1148):return dlg,h
+  dlg,h=wait(edit);setval(h,str(path));assert text(h)==str(path);u.PostMessageW(dlg,273,1,0)
  def key(code):assert u.PostMessageW(main,256,code,0)
  def expect(s):
   end=time.monotonic()+4
@@ -35,15 +44,23 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as tmp, socket.socket(
   for ch in s+'\r':assert u.PostMessageW(main,258,ord(ch),0)
  try:
   main=attach(p)
-  assert expect('Ready: Loopback').endswith(rule) and not path.exists()
-  key(116);expect('RECORDING');rx.sendto(b'excluded',tx.getsockname())
+  if normal:
+   expect('8 shown');key(116)
+   assert expect('Capture setup').endswith('Loopback   /   127.0.0.1')
+   for ch in rule:assert u.PostMessageW(main,258,ord(ch),0)
+   assert expect('BPF: '+rule).endswith('BPF: '+rule)
+   key(116);choose(path)
+  else:
+   assert expect('Ready: Loopback').endswith(rule) and not path.exists()
+   key(116)
+  expect('RECORDING');rx.sendto(b'excluded',tx.getsockname())
   token=secrets.token_hex(4).encode();start=time.perf_counter()
   tx.sendto(token+b'\x00',rx.getsockname());expect('1 shown');print('First row seconds',time.perf_counter()-start)
-  key(118);expect('PAUSED')
+  key(118);expect('Display paused - recording continues')
   for i in (1,2):tx.sendto(token+bytes([i]),rx.getsockname())
   assert '1 shown' in expect('3 saved');key(118);expect('3 shown')
-  expr('tcp');assert 'RECORDING' in expect('0 shown');expr('\x1b');expect('3 shown')
-  expr('udp.dstport == '+str(b));assert 'RECORDING' in expect('3 shown')
+  expr('tcp');assert 'RECORDING' in expect('0 shown');assert u.PostMessageW(main,258,27,0);expect('3 shown')
+  expr('udp.dstport == '+str(b)+' && frame.number >= 2');assert 'RECORDING' in expect('2 shown')
   key(119);expect('Stopped');verify(path.read_bytes(),token,a,b)
   key(120);expect('3 shown');expect('Offline')
   print('PASS native live, BPF exclusion, pause, filter, stop and reopen')

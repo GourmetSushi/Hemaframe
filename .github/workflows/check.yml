@@ -37,6 +37,8 @@ jobs:
           & $env:BLOOD --version
           gcc --version
           clang --version
+          python native/build.py
+          if ($LASTEXITCODE -ne 0) { throw 'Native build failed' }
           python windows.py
       - name: Check capture formats and malformed input
         run: python indexer/test.py indexer/build/app.exe
@@ -45,3 +47,15 @@ jobs:
         run: |
           Expand-Archive Hemaframe-windows-x64.zip portable
           python offline_test.py portable/Hemaframe.exe
+      - name: Extract first-party Blood runtime and exercise native engine
+        shell: pwsh
+        run: |
+          Expand-Archive build/Hemaframe-native-windows-x64.zip blood-native
+          $env:TMPDIR = $env:RUNNER_TEMP
+          foreach ($test in @('native/core_test.py','native/regression.py','indexer/test.py')) {
+            python $test blood-native/hemaframe-cli.exe
+            if ($LASTEXITCODE -ne 0) { throw "Failed $test" }
+          }
+      - run: npm ci --ignore-scripts
+      - name: Native read-only MCP with real SDK
+        run: node native/mcp.test.mjs blood-native/hemaframe-cli.exe

@@ -1,9 +1,10 @@
 struct Panel {
-    setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
+    guard:u64=0, saved:str="", setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
     raw:std.bytes.Bytes, page:u64=0, tab:u64=0, count:u64=0
 }
 fn bytes_for(mut p:Panel,b:Book) needs {std.sys.Fs} {
     p.raw.clear()
+    if !p.recording && p.guard==0 {p.note="Reopen to verify source";return}
     if b.selected>=b.visible.len() { return }
     let r=b.rows[b.visible[b.selected]]
     let n=if r.size>16384 {16384} else {r.size}
@@ -21,7 +22,7 @@ fn hexbyte(n:u64) -> str {
     "${d[a..a+1]}${d[b..b+1]}"
 }
 fn showtime(stamp:str) -> str {
-    if stamp.len()<7 {return "--"}
+    if stamp=="-" {return "--"}
     let us=try {std.num.parse_u64(stamp)?} catch {_=>{return "--"}}
     let sec=us/1000000
     let mm="${100+sec/60%60}"
