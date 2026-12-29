@@ -11,12 +11,12 @@ Find the conversation that changed, then check the bytes that prove it. Hemafram
 ### Try it in the demo
 
 1. Type `http` and press Enter. Select frame 6, then **Destination port**. The highlighted `00 50` is port 80 in network byte order. Press **F2** to isolate the TCP stream. **Esc** clears the filter.
-2. **F4** opens your current trace. **F3** takes a baseline and shows frames from TCP or UDP conversations absent from it. A changed port counts as a new conversation. Check the excluded-frame warning before drawing conclusions.
+2. **F4** opens your current trace. **F3** takes a baseline and shows frames from TCP or UDP conversations absent from it. This compares bidirectional tuples, not content changes. A changed port counts as a new conversation. Check the excluded-frame warning before drawing conclusions.
 3. For an agent, run `hemaframe-cli.exe --mcp demo.pcap` through a trusted stdio client. Ask for matching frame IDs with `filter_frames`, then verify one with `frame_evidence`. The client cannot start capture, choose another file or retrieve raw payloads. Filter answers can still reveal sensitive metadata.
 
 ### Record on an authorized interface
 
-Install [Npcap](https://npcap.com/#download) separately. Press **F5**, choose the interface with the arrow keys and enter a capture filter such as `udp port 53000`. Press **F5** again and choose a new local PCAP. Generate matching traffic. **F7** pauses the display, not recording. **F8** stops and **F9** reopens the file.
+Native capture supports Ethernet and loopback in non-promiscuous mode. Install [Npcap](https://npcap.com/#download) separately. Press **F5**, choose the interface with the arrow keys and enter a capture filter such as `udp port 53000`. Press **F5** again and choose a new local PCAP. Generate matching traffic. **F7** pauses the display, not recording. **F8** stops and **F9** reopens the file.
 
 ![Generated loopback traffic in the downloaded app: one packet, three packets, two filtered matches and all three reopened](native/loopback.gif)
 
@@ -30,7 +30,7 @@ Each saved packet adds one index entry. Changing a display filter checks indexed
 
 Live sessions stop at 100,000 packets or 64 MiB. Offline indexing is in memory, up to 250,000 records. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
 
-[Native guide](native/README.md) · [Apache-2.0](LICENSE) · [Stable releases](https://github.com/GourmetSushi/Hemaframe/releases/latest)
+[Ranked parity tests](PARITY.md) · [Native guide](native/README.md) · [Apache-2.0](LICENSE) · [Stable releases](https://github.com/GourmetSushi/Hemaframe/releases/latest)
 
 <details>
 <summary>Earlier 0.4 beta and 0.3 stable: WinForms, web comparison and JavaScript MCP</summary>
