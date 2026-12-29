@@ -26,6 +26,8 @@ Install [Npcap](https://npcap.com/#download) separately. Press **F5**, choose th
 
 Each saved packet adds one index entry. Changing a display filter checks indexed metadata instead of reading the entire file again. Three short loopback runs recorded all 40,000 tagged datagrams per run at roughly 16,000 packets/s. [Raw results, including the earlier loss and reproduction steps](native/README.md#controlled-capture-measurement). This measures a short local burst, not overall speed versus Wireshark.
 
+[Compare the same TCP filter against TShark](native/README.md#same-filter-checked-results), with every matching frame and endpoint checked.
+
 Live sessions stop at 100,000 packets or 64 MiB. Offline indexing is in memory, up to 250,000 records. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
 
 [Native guide](native/README.md) · [Apache-2.0](LICENSE) · [Stable releases](https://github.com/GourmetSushi/Hemaframe/releases/latest)
