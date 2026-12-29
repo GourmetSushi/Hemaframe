@@ -1,0 +1,55 @@
+// Offline-only preview. No packet-derived text in window titles or MCP responses.
+struct StreamView {
+    active:bool=false, rows:Vec<str> = [], frames:Vec<u64> = [], direction:Vec<u64> = [],
+    cursor:u64=0, total:u64=0, conflicts:u64=0, gaps:u64=0, repeated:u64=0, clipped:bool=false
+}
+fn preview_side(mut preview:StreamView,r:Rebuilt,dir:u64) {
+    preview.total+=r.unique;preview.conflicts+=r.conflicts;preview.repeated+=r.repeats;preview.gaps+=r.gaps
+    let pos:u64=0
+    let lines:u64=0
+    while pos<r.owner.len() {
+        if lines>=1024 {preview.clipped=true;break}
+        let start=pos
+        let id=r.owner[pos]
+        let text=std.bytes.Bytes.new()
+        while pos<r.owner.len() && r.owner[pos]==id && (id==0 || pos-start<56) {
+            let c=r.bytes[pos];pos+=1
+            if id!=0 {text.push_byte(if c>=32 && c<=126 {c} else {46})}
+        }
+        let frame=if id==0 && pos<r.owner.len() {r.owner[pos]} else {id}
+        let line=if id==0 {"[missing ${pos-start} bytes before next frame]"} else {try {text.to_str()?} catch {_=>{""}}}
+        preview.rows.push("+$start    $line");preview.frames.push(frame.to_u64());preview.direction.push(dir);lines+=1
+    }
+}
+fn preview_stream(mut preview:StreamView,b:Book,path:str) -> bool needs {std.sys.Fs} fails {std.sys.IoError} {
+    if b.visible.is_empty() {return false}
+    let target=b.rows[b.visible[0]].f.stream.clone()
+    if target=="-" {return false}
+    let first=""
+    let a=Half {};let other=Half {}
+    for i in b.visible {
+        let row=b.rows[i]
+        if row.f.transport!="TCP" || row.f.stream!=target {return false}
+        if row.f.body>=row.f.end {continue}
+        let peer="${row.f.src}:${row.f.sp}"
+        if first=="" {first=peer.clone()}
+        if first==peer {if !remember(mut a,row.f,row.offset,i+1) {return false}}
+        else if !remember(mut other,row.f,row.offset,i+1) {return false}
+    }
+    if a.ids.is_empty() {return false}
+    let fd=std.sys.Fs.open(path,std.sys.OpenHow.Read)?
+    let ok=try {
+        let left=Rebuilt {}
+        let right=Rebuilt {}
+        if rebuild(fd,a,mut left)? && rebuild(fd,other,mut right)? {
+            preview_side(mut preview,left,0);preview_side(mut preview,right,1);true
+        } else {false}
+    } catch {_=>{false}}
+    std.sys.Fs.close(move fd)?
+    preview.active=ok
+    ok
+}
+fn stream_note(v:StreamView) -> str {
+    let suffix=if v.clipped {"   Preview truncated"} else {""}
+    "Reassembled ${v.total} bytes    /    ${v.gaps} gaps    /    ${v.repeated} repeats    /    ${v.conflicts} conflicting bytes    /    frame ${v.frames[v.cursor]}$suffix"
+}

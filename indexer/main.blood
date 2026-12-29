@@ -203,7 +203,7 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
                 append_row(mut book,move f,offset,cap,stamp)
                 continue
             }
-            if mode=="--follow" {
+            if mode=="--follow" || mode=="--follow-map" {
                 if f.transport!="TCP" || f.stream!=expr || f.body>=f.end { continue }
                 let peer="${f.src}:${f.sp}"
                 if first_peer.is_empty() { first_peer=peer.clone() }
@@ -228,10 +228,11 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
         if out.len()>=65536 { std.sys.Stdio.write_out(out)?; out.clear() }
     }
     if limit==0 && std.sys.Fs.size(fd)?!=size { return 2 }
-    if mode=="--follow" {
-        let code=assemble(fd,mut outbound)?
+    if mode=="--follow" || mode=="--follow-map" {
+        if outbound.ids.is_empty() && inbound.ids.is_empty() {return 3}
+        let code=assemble(fd,outbound,0,mode=="--follow-map")?
         if code!=0 { return code }
-        return assemble(fd,mut inbound)?
+        return assemble(fd,inbound,1,mode=="--follow-map")?
     }
     if out.len()>0 { std.sys.Stdio.write_out(out)? }
     0
@@ -278,7 +279,7 @@ fn cli() -> u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Env} {
         }
         if args.len()!=1 && args.len()!=3 && args.len()!=4 { return 2 }
         let mode=if args.len()>=3 { args[1].clone() } else { "index" }
-        if mode!="index" && mode!="--analyze" && mode!="--follow" && mode!="--inspect" { return 3 }
+        if mode!="index" && mode!="--analyze" && mode!="--follow" && mode!="--follow-map" && mode!="--inspect" { return 3 }
         let limit:u64=0
         if args.len()==4 {
             if mode!="--inspect" { return 3 }

@@ -57,7 +57,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     if view==0 {return 6}
     let timer=Win.timer(hwnd,1,40,0)
     let b=Book {}
-    let p=Panel {raw:std.bytes.Bytes.new()}
+    let p=Panel {raw:std.bytes.Bytes.new(),preview:StreamView {}}
     let live=Live {flows:Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()},path:target.clone(),rule:rule.clone()}
     if target.is_empty() {open_book(mut b,mut p,path,false)} else {p.note="Ready: Loopback    $rule"}
 
@@ -114,6 +114,28 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             }
             continue
         }
+        if p.preview.active {
+            if msg==256 {
+                if key==13 || key==27 || key==113 {
+                    let frame=p.preview.frames[p.preview.cursor]
+                    p.preview=StreamView {}
+                    p.note="Back to stream"
+                    if key==13 {
+                        for i in 0..b.visible.len() {if b.visible[i]+1==frame {b.selected=i;break}}
+                        b.follow=false;p.page=0;p.field=5;bytes_for(mut p,b);p.note="Evidence frame $frame"
+                    }
+                } else {
+                    if key==38 && p.preview.cursor>0 {p.preview.cursor-=1}
+                    if key==40 && p.preview.cursor+1<p.preview.rows.len() {p.preview.cursor+=1}
+                    if key==37 || key==39 {
+                        for i in 0..p.preview.rows.len() {if p.preview.direction[i]==(key-37)/2 {p.preview.cursor=i;break}}
+                    }
+                    p.note=stream_note(p.preview)
+                }
+                dirty=true;continue
+            }
+            if msg==258 || msg==513 || msg==522 {continue}
+        }
         if msg==258 && p.setup {
             if key==27 {p.setup=false;p.note="Offline    /    Setup cancelled"}
             else if p.bad_bpf {
@@ -166,7 +188,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if msg==256 && key==119 || click && y<54 && x>=w-144 && live.handle!=0 {
                 if live.handle!=0 {
                     sample_drops(mut live);let closed=shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.recording=false;p.guard=acquire(p.path);bytes_for(mut p,b);p.note=if closed {"Stopped    ${live.total} saved    $batches batches    F9 to reopen    drops ${live.drops}"} else {"File close failed: verify last PCAP"}
-                    if b.paused { let _ok=refilter(mut b,"");p.query="";bytes_for(mut p,b) }
+                    if b.paused { let _ok=refilter(mut b,"");p.query="";p.tab=0;p.applied="";p.page=0;bytes_for(mut p,b) }
                 }
                 dirty=true;continue
             }
@@ -226,11 +248,18 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 dirty=true;continue
             }
             if msg==256 && key==113 || click && y<54 && x>=285 && x<386 {
+                if p.tab==1 && live.handle==0 && p.guard!=0 {
+                    let result=StreamView {}
+                    let ok=try {preview_stream(mut result,b,p.path)?} catch {_=>{false}}
+                    if ok {p.preview=move result;p.note=stream_note(p.preview)}
+                    else {p.note="No TCP payload, source read error or stream limit"}
+                    dirty=true;continue
+                }
                 if b.selected<b.visible.len() {
                     let stream=b.rows[b.visible[b.selected]].f.stream.clone()
                     if stream!="-" {
                         p.query="tcp.stream == $stream";p.applied=p.query.clone();p.tab=1
-                        let _ok=refilter(mut b,p.query);p.page=0;bytes_for(mut p,b);p.note="Stream $stream    /    ${b.visible.len()} packets    /    Esc to leave"
+                        let _ok=refilter(mut b,p.query);p.page=0;bytes_for(mut p,b);p.note="Stream $stream    /    ${b.visible.len()} packets    /    F2 rebuild offline    Esc to leave"
                     } else {p.note="Select a TCP packet first"}
                 }
                 dirty=true;continue

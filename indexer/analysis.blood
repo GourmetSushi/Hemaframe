@@ -1,59 +1,52 @@
-struct Half {
-    source:str="", anchor:u64=0, keys:Vec<u64> = [], offsets:Vec<u64> = [], lengths:Vec<u64> = [], ids:Vec<u64> = []
-}
-fn remember(mut side:Half, f:Frame, at:u64, id:u64) -> bool {
-    let seq=(f.seq+if f.flags%4>=2 {1} else {0})%4294967296
-    if side.keys.is_empty() { side.anchor=seq; side.source="${f.src}:${f.sp}" }
-    let position=(seq+6442450944-side.anchor)%4294967296
-    let n=side.keys.len()
-    if n>=131072 { return false }
-    side.keys.push(position*131072+n)
-    side.offsets.push(at+f.body)
-    side.lengths.push(f.end-f.body)
-    side.ids.push(id)
+// File access is separate from the in-memory sequence and overlap policy.
+fn rebuild(fd:std.os.Fd,side:Half,mut r:Rebuilt) -> bool needs {std.sys.Fs} fails {std.sys.IoError} {
+    allocate_stream(mut r,side)
+    let chunk=std.bytes.Bytes.new()
+    for i in 0..side.ids.len() {
+        chunk.clear()
+        if std.sys.Fs.read_at(fd,side.offsets[i],side.lengths[i],mut chunk)?!=side.lengths[i] {return false}
+        if !incorporate(mut r,side.positions[i]-side.low,side.ids[i].to_u32(),chunk.view_of()) {return false}
+    }
+    count_gaps(mut r)
     true
 }
-fn assemble(fd:std.os.Fd,mut side:Half) -> u8 needs {std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError} {
-    if side.keys.is_empty() { return 0 }
-    side.keys.sort()
-    let until=side.keys[0]/131072
-    let skipped:u64=0
-    let gaps:u64=0
-    let written:u64=0
-    let line:u64=0
-    let chunk=std.bytes.Bytes.new()
+fn assemble(fd:std.os.Fd,side:Half,direction:u64,mapped:bool) -> u8 needs {std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError} {
+    if side.ids.is_empty() {return 0}
+    let r=Rebuilt {}
+    if !rebuild(fd,side,mut r)? {return 2}
     let text=std.bytes.Bytes.new()
-    std.sys.Stdio.write_out("Source ${side.source} | ${side.ids.len()} segments | first observed frame ${side.ids[0]}\n")?
-    for key in side.keys {
-        let pos=key/131072
-        let idx=key%131072
-        let length=side.lengths[idx]
-        if pos>until {
-            gaps+=1
-            text.push_str("\n[gap ${pos-until} bytes before frame ${side.ids[idx]}]\n")
-            line=0
-            until=pos
-        }
-        if until>=pos+length { skipped+=length; continue }
-        let trim=until-pos
-        skipped+=trim
-        let take=length-trim
-        if written+take>16777216 { return 4 }
-        chunk.clear()
-        if std.sys.Fs.read_at(fd,side.offsets[idx]+trim,take,mut chunk)?!=take { return 2 }
-        for b in chunk.view_of() {
-            if b==10 { text.push_byte(10); line=0 }
-            else if b!=13 {
-                text.push_byte(if b>=32 && b<=126 { b } else { 46 })
-                line+=1
-                if line>=2048 { text.push_byte(10); line=0 }
+    if !mapped {text.push_str("Source ${side.source} | ${side.ids.len()} segments | first observed frame ${side.ids[0]}\n")}
+    let digits="0123456789abcdef"
+    let pos:u64=0
+    let line:u64=0
+    while pos<r.owner.len() {
+        let start=pos
+        let id=r.owner[pos]
+        while pos<r.owner.len() && r.owner[pos]==id && (!mapped || id==0 || pos-start<4096) {pos+=1}
+        if id==0 {
+            if pos==r.owner.len() {return 2}
+            if mapped {text.push_str("$direction\tgap\t$start\t${r.owner[pos]}\t${pos-start}\n")}
+            else {text.push_str("\n[gap ${pos-start} bytes before frame ${r.owner[pos]}]\n");line=0}
+        } else if mapped {
+            text.push_str("$direction\tdata\t$start\t$id\t")
+            for i in start..pos {
+                let byte=r.bytes[i].to_u64()
+                text.push_byte(digits.byte(byte/16));text.push_byte(digits.byte(byte%16))
+            }
+            text.push_byte(10)
+        } else {
+            for i in start..pos {
+                let byte=r.bytes[i]
+                if byte==10 {text.push_byte(10);line=0}
+                else if byte!=13 {
+                    text.push_byte(if byte>=32 && byte<=126 {byte} else {46});line+=1
+                    if line>=2048 {text.push_byte(10);line=0}
+                }
             }
         }
-        written+=take
-        until=pos+length
-        if text.len()>=65536 { std.sys.Stdio.write_out(text)?; text.clear() }
+        if text.len()>=65536 {std.sys.Stdio.write_out(text)?;text.clear()}
     }
-    if text.len()>0 { std.sys.Stdio.write_out(text)? }
-    std.sys.Stdio.write_out("\n[$written unique payload bytes, $skipped overlap bytes, $gaps gaps]\n")?
+    if text.len()>0 {std.sys.Stdio.write_out(text)?}
+    if !mapped {std.sys.Stdio.write_out("\n[${r.unique} unique payload bytes, ${r.repeats+r.conflicts} overlap bytes, ${r.gaps} gaps, ${r.conflicts} conflicting bytes]\n")?}
     0
 }

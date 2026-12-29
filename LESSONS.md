@@ -8,3 +8,8 @@
 - A short write to the final `.hfi` blocked every later create-new retry. Stage to a new sibling and publish without replacement only after close succeeds. Fault injection after the checksum verified a clean retry.
 - A bare TCP flag tests field presence in TShark, not whether its bit is set. The old SYN predicate missed four demo frames. Keep separate differential tests for existence and `== 1`, and compare `True`/`False` in fields output.
 - Rewriting aliases without token boundaries turned `ne=` into `!==`. Delimit rewritten operators and require rejection of `ne=`, `gt=` and `eq=` in both CLI builds.
+- Sorting segments by sequence let a later, lower-offset overlap replace earlier evidence. Apply arrival order to a bounded byte map, retaining the first contributor and counting conflicts. `core/tcp_test.py` exercises disagreeing bytes and identical retries.
+- Same-ISN SYN after reset incorrectly reused the old stream. Mark FIN/RST in the tuple tracker, test reuse, and bump the index format when stream identity changes.
+
+### Paused capture and TCP isolation
+Stopping during display pause cleared visible filtering but retained stream mode. Two unrelated four-byte payloads appeared as one eight-byte reconstruction. Reset the applied query and tab together, and require one TCP stream ID across all preview rows. The dialog loopback test repeats F2, F7, F8, F2 on two connections and checks for exactly four bytes after reopening the preview.

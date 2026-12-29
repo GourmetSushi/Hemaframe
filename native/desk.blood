@@ -1,4 +1,5 @@
 struct Panel {
+    preview:StreamView,
     bad_bpf:bool=false, segmented:bool=false, guard:u64=0, saved:str="", setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
     raw:std.bytes.Bytes, page:u64=0, tab:u64=0, count:u64=0
 }
@@ -40,6 +41,25 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     let cyan:u32=if p.light {0x006761} else {0x6bd6c6}
     let selected:u32=if p.light {0xfce4eb} else {0x412536}
     box(dc,0,0,w,h,bg)
+    if p.preview.active {
+        let v=p.preview
+        label(dc,bold,22,70,w-44,text,"TCP REASSEMBLY   /   First observed bytes     A = first payload sender     B = reverse")
+        label(dc,body,22,99,w-44,if v.conflicts>0 || v.clipped {accent} else {cyan},p.note)
+        label(dc,mono,22,137,w-44,muted,"SIDE       FRAME         OFFSET    DATA   /   non-printable bytes shown as dots")
+        let limit=((h-226)/26).to_u64()
+        let first=if v.cursor>=limit {v.cursor-limit+1} else {0}
+        for j in 0..limit {
+            let k=first+j
+            if k>=v.rows.len() {break}
+            let yy=169+j.to_i32()*26
+            if k==v.cursor {box(dc,12,yy-1,w-24,26,selected)}
+            label(dc,bold,24,yy,65,if v.direction[k]==0 {cyan} else {accent},if v.direction[k]==0 {"A"} else {"B"})
+            label(dc,mono,114,yy,105,text,"${v.frames[k]}")
+            label(dc,mono,235,yy,w-250,text,v.rows[k])
+        }
+        label(dc,body,22,h-41,w-44,muted,"Up / Down   line     Left / Right   direction     Enter   inspect source frame     Esc   back to stream")
+        return
+    }
     box(dc,0,0,w,54,pane)
     box(dc,20,15,5,23,accent);box(dc,34,15,5,23,accent);box(dc,25,24,9,5,accent)
     label(dc,bold,51,15,135,text,"HEMAFRAME")

@@ -63,6 +63,26 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as tmp, socket.socket(
   expr('udp.dstport == '+str(b)+' && frame.number >= 2');assert 'RECORDING' in expect('2 shown')
   key(119);expect('Stopped');verify(path.read_bytes(),token,a,b)
   key(120);expect('3 shown');expect('Offline')
+  if normal:
+   with socket.socket() as server,socket.socket() as first,socket.socket() as second:
+    for sock in server,first,second:sock.bind(('127.0.0.1',0))
+    server.listen(2);server.settimeout(2)
+    dst=server.getsockname()[1];x,y=[s.getsockname()[1] for s in (first,second)]
+    rule=f'tcp and src host 127.0.0.1 and dst host 127.0.0.1 and dst port {dst} and (src port {x} or src port {y})'
+    key(116);print(expect('Capture setup'))
+    for _ in range(256):assert u.PostMessageW(main,258,8,0)
+    for ch in rule:assert u.PostMessageW(main,258,ord(ch),0)
+    expect('Loopback   /   127.0.0.1    /    BPF: '+rule)
+    assert text(main).endswith('Loopback   /   127.0.0.1    /    BPF: '+rule)
+    key(116);choose(Path(tmp)/'two.pcap');expect('RECORDING')
+    for sock,data in [(first,b'AAAA'),(second,b'BBBB')]:
+     sock.settimeout(2);sock.connect(server.getsockname());sock.sendall(data)
+     with server.accept()[0] as peer:
+      peer.settimeout(2)
+      with peer.makefile('rb') as reader:assert reader.read(4)==data
+    time.sleep(.4);key(113);time.sleep(.2);key(118);expect('Display paused')
+    key(119);expect('Stopped');key(113);expect('F2 rebuild offline')
+    key(113);expect('Reassembled 4 bytes');print('PASS paused stop stream isolation')
   print('PASS native live, BPF exclusion, pause, filter, stop and reopen')
  finally:
   if main:u.PostMessageW(main,16,0,0)

@@ -11,6 +11,13 @@ pub fn main() -> u8 {
         if cut.transport!="" {return 3}
     }
     let full=analyze(packet,101,mut flows)
+    let plan=Half {}
+    let one=Frame {seq:4294967295,body:1,end:4}
+    if !remember(mut plan,one,24,6) {return 5}
+    let r=Rebuilt {}
+    allocate_stream(mut r,plan)
+    if !incorporate(mut r,0,6,[65u8,66,67]) || !incorporate(mut r,1,7,[66u8,90]) {return 6}
+    if r.owner[2]!=6 || r.bytes[2]!=67 || r.repeats!=1 || r.conflicts!=1 {return 7}
     if full.transport!="UDP" || full.dp!=80 {return 4}
     0
 }

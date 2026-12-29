@@ -7,7 +7,7 @@ First-party application code in this target is Blood. The shell calls Windows di
 Extract the ZIP and run Hemaframe.exe. The demo opens without network activity. This development build is unsigned. It is not the public 0.4 beta. Use short, trusted lab traces, local ASCII paths, and do not edit a file while it is open.
 
 - Type a display filter and press Enter. Try `tcp && (http || frame.number >= 8)`. Esc clears. Click a row, then a field or byte. Up/down navigates packets, Page Up/Down pages through the first 16 KiB of bytes. F6 toggles light/dark.
-- F2 isolates the selected TCP stream. For gap-marked reconstruction use `hemaframe-cli.exe demo.pcap --follow 0`.
+- F2 isolates the selected TCP stream. Press it again offline for an ASCII preview. Left/right selects the first row of each direction. Up/down moves one line. Enter jumps to the original frame. Esc returns to the packet table.
 - F3 picks a baseline and shows frames belonging to new bidirectional IP/port/transport tuples. A changed ephemeral port counts as new. F4 opens a saved capture.
 - F5 opens setup. Choose an authorized interface with left/right, type a capture filter such as `udp port 53000`, press F5 and choose a **new** PCAP on a local fixed drive, outside redirected folders. This is BPF, not the display language. F7 pauses display only. The capture filter is visible in the window title during setup; do not put private data in it. F8 stops. F9 reopens the saved file. Local recording is non-promiscuous. Drivers can still deliver unrelated traffic if the filter is broad. Never share private captures.
 
@@ -33,6 +33,19 @@ Peaks are sampled, not OS high-water marks. Minute values are medians. This test
 ## Filter and export
 
 `hemaframe-cli.exe demo.pcap -Y "tcp.flags.syn == 1" -T fields -e frame.number -e ip.src -e tcp.dstport` selects SYN frames 3 and 4. Bare `tcp.flags.syn` means presence, not true. `ip.src == 192.0.2.0/24 and tcp.port in {80,443,8000..8010}` combines IPv4 and port matching. See core/README.md in the repository for scope and limits.
+
+## TCP evidence
+
+`hemaframe-cli.exe demo.pcap --follow 0` shows printable data, missing intervals, repeat and conflict totals. `--follow-map 0` instead prints TSV: direction (0 is the first payload sender), data/gap, relative byte offset, contributing frame (next frame for gaps), hex data or gap length. Output contains actual payload. Treat it as sensitive. These commands are not MCP tools.
+
+First observed bytes win overlaps, even if later data starts earlier. A gap is not a zero byte. Only internal holes are detectable. Offsets start at the lowest observed payload sequence per direction. Limits per direction: 16 MiB sequence span, 32 MiB submitted payload including retransmissions, 131,072 segments. The desktop shows at most 1,024 runs per direction, split at frame boundaries and 56 characters. Large streams can block the UI during reconstruction. This is not endpoint-specific TCP emulation. A new SYN after FIN or reset starts another stream. Older HFI1 indexes must be rebuilt with F4 then F7 after moving the old index aside.
+
+`python core/tcp_bench.py CLI TSHARK` compares a generated single-direction stream of repeated 1,024-byte segments with `-z follow,tcp,raw,0`. Every byte checked. Raw times below include process startup and collecting/splitting output, not hex decoding or comparison. One warm-up, five alternating samples, Windows 11, TShark 5.0.1; different text formats, unchecked synthetic checksums, no loss. Not a general dissection benchmark.
+
+|Payload|Hemaframe ms (median)|TShark ms (median)|
+|---|---|---|
+|128 KiB|12.723, 12.422, 13.907, 13.228, 12.224 (12.723)|139.609, 143.928, 248.094, 142.028, 239.090 (143.928)|
+|4 MiB|66.509, 67.979, 64.123, 63.236, 62.798 (64.123)|226.184, 224.249, 317.845, 223.459, 230.413 (226.184)|
 
 ## Persistent index
 

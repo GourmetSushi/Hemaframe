@@ -63,6 +63,8 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
             flows.ids.insert(key.clone(),flows.serial)
             flows.serial+=1
         } else if restart { return f }
+        // A later bare SYN after FIN/RST is not a retransmit, even with the same ISN.
+        if f.flags%8>=4 || f.flags%2==1 {flows.starts.insert(key.clone(),"closed")}
         if flows.ids.lookup(key) is .Some(id) { f.stream_id=id; f.stream="$id" }
     }
     f.summary="${f.end-body} data bytes"

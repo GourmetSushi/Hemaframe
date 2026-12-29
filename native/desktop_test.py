@@ -19,7 +19,10 @@ with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
      if cls.value=='Edit' and u.GetDlgCtrlID(h)==1148:return dlg,h
   dlg,h=wait(edit);setval(h,str(path));assert text(h)==str(path);u.PostMessageW(dlg,273,1,0)
  try:
-  main=attach(p);wait(lambda:'8 shown' in text(main));key(114);choose(ref)
+  main=attach(p);wait(lambda:'8 shown' in text(main));key(113);wait(lambda:'6 shown' in text(main))
+  key(113);wait(lambda:'Reassembled 82 bytes' in text(main));print(text(main))
+  key(39);wait(lambda:'frame 7' in text(main));key(13);wait(lambda:'Evidence frame 7' in text(main))
+  assert u.PostMessageW(main,258,27,0);wait(lambda:'8 shown' in text(main));key(114);choose(ref)
   wait(lambda:'new_flows=1 frames=6 first=3' in text(main));print(text(main))
   key(115);choose(ref);wait(lambda:'2 shown' in text(main));print(text(main))
   key(118);wait(lambda:'Index saved' in text(main))
