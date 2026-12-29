@@ -1,0 +1,71 @@
+// RFC 1035 sections 4.1.1-4.1.4. One question. Never follow arbitrary pointers.
+// IANA DNS CLASS and TYPE registries reserve both endpoints.
+fn dns_code(n:u64) -> bool {n>0 && n<65535}
+fn dns_records(d:[u8],base:u64,q:u64,end:u64) -> bool {
+    if end>d.len() || base>end || end-base<17 || q<base+13 || q>end-4 || be(d,base+4)!=1 {return false}
+    if !dns_code(be(d,q)) || !dns_code(be(d,q+2)) {return false}
+    let count=be(d,base+6)+be(d,base+8)+be(d,base+10)
+    if count>512 {return false}
+    let pos=q+4
+    for _i in 0..count {
+        let start=pos
+        while true {
+            if pos>=end || pos-start>=255 {return false}
+            let n=d[pos].to_u64()
+            if n==0 {pos+=1;break}
+            if n>=192 {
+                if end-pos<2 {return false}
+                let target=base+be(d,pos)%16384
+                let label=base+12
+                while label<target && label<q {label+=1+d[label].to_u64()}
+                if label!=target || target>=q || pos-start+q-target>255 {return false}
+                pos+=2;break
+            }
+            if n>63 {return false}
+            pos+=1+n
+        }
+        if pos>end || end-pos<10 {return false}
+        let kind=be(d,pos)
+        let length=be(d,pos+8)
+        if be(d,pos+2)==1 && (kind==1 && length!=4 || kind==28 && length!=16) {return false}
+        pos+=10
+        if length>end-pos {return false}
+        pos+=length
+    }
+    pos==end
+}
+fn dns_limit(k:str) -> u64 {
+    if k=="dns.flags.response" || k=="dns.flags.truncated" {return 1}
+    if k=="dns.flags.opcode" || k=="dns.flags.rcode" {return 15}
+    if k=="dns.id" || k=="dns.qry.type" || k=="dns.count.queries" || k=="dns.count.answers" || k=="dns.count.auth_rr" || k=="dns.count.add_rr" {return 65535}
+    0
+}
+fn dns_number(k:str,f:Frame) -> u64 {
+    if f.label!="DNS" {return 65536}
+    if k=="dns.id" {return f.dns_id}
+    if k=="dns.flags.response" {return f.dns_flags/32768}
+    if k=="dns.flags.truncated" {return f.dns_flags/512%2}
+    if k=="dns.flags.opcode" {return f.dns_flags/2048%16}
+    if k=="dns.flags.rcode" && f.dns_flags>=32768 {return f.dns_flags%16}
+    if k=="dns.qry.type" {return f.dns_type}
+    if k=="dns.count.queries" {return 1}
+    if k=="dns.count.answers" {return f.dns_an}
+    if k=="dns.count.auth_rr" {return f.dns_ns}
+    if k=="dns.count.add_rr" {return f.dns_ar}
+    65536
+}
+fn dns_text(k:str,f:Frame) -> str {
+    let n=dns_number(k,f)
+    if n>=65536 {return ""}
+    if dns_limit(k)==1 {return if n==1 {"True"} else {"False"}}
+    if k=="dns.id" {
+        let digits="0123456789abcdef"
+        let out="0x"
+        for factor in [4096u64,256,16,1] {
+            let i=n/factor%16
+            out="$out${digits[i..i+1]}"
+        }
+        return out
+    }
+    "$n"
+}

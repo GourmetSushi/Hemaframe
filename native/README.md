@@ -38,7 +38,7 @@ Peaks are sampled, not OS high-water marks. Minute values are medians. This test
 
 `hemaframe-cli.exe demo.pcap --follow 0` shows printable data, missing intervals, repeat and conflict totals. `--follow-map 0` instead prints TSV: direction (0 is the first payload sender), data/gap, relative byte offset, contributing frame (next frame for gaps), hex data or gap length. Output contains actual payload. Treat it as sensitive. These commands are not MCP tools.
 
-First observed bytes win overlaps, even if later data starts earlier. A gap is not a zero byte. Only internal holes are detectable. Offsets start at the lowest observed payload sequence per direction. Limits per direction: 16 MiB sequence span, 32 MiB submitted payload including retransmissions, 131,072 segments. The desktop shows at most 1,024 runs per direction, split at frame boundaries and 56 characters. Large streams can block the UI during reconstruction. This is not endpoint-specific TCP emulation. A new SYN after FIN or reset starts another stream. Older HFI1 indexes must be rebuilt with F4 then F7 after moving the old index aside.
+First observed bytes win overlaps, even if later data starts earlier. A gap is not a zero byte. Only internal holes are detectable. Offsets start at the lowest observed payload sequence per direction. Limits per direction: 16 MiB sequence span, 32 MiB submitted payload including retransmissions, 131,072 segments. The desktop shows at most 1,024 runs per direction, split at frame boundaries and 56 characters. Large streams can block the UI during reconstruction. This is not endpoint-specific TCP emulation. A new SYN after FIN or reset starts another stream. Older HFI1 and HFI2 indexes must be rebuilt with F4 then F7 after moving the old index aside.
 
 `python core/tcp_bench.py CLI TSHARK` compares a generated single-direction stream of repeated 1,024-byte segments with `-z follow,tcp,raw,0`. Every byte checked. Raw times below include process startup and collecting/splitting output, not hex decoding or comparison. One warm-up, five alternating samples, Windows 11, TShark 5.0.1; different text formats, unchecked synthetic checksums, no loss. Not a general dissection benchmark.
 
@@ -130,3 +130,9 @@ First-observed order. Bars show relative counts. Maximum 32,768 groups per view;
 |---:|---|---|
 |1,024|10.900, 11.272, 10.868, 11.176, 11.756 (11.176)|139.671, 137.570, 140.400, 138.983, 140.735 (139.671)|
 |131,072|83.555, 82.974, 82.700, 84.346, 85.939 (83.555)|1096.563, 1187.844, 1099.291, 1098.549, 1085.995 (1098.549)|
+
+## DNS metadata
+
+Try `hemaframe-cli.exe demo.pcap -Y "dns.flags.response == 1" -T fields -e frame.number -e dns.id -e dns.qry.type -e dns.count.answers`. The desktop filter, CLI and indexed queries use the same metadata. IDs display in hexadecimal; use decimal comparisons. Flags use 0 or 1. `dns.flags.rcode` is present only on responses. Other fields: `dns.flags.opcode`, `dns.flags.truncated`, `dns.count.queries`, `dns.count.auth_rr`, `dns.count.add_rr`. The HFI3 format preserves the fields without storing names or answer data.
+
+Partial RFC 1035 support: UDP port 53, exactly one uncompressed question, up to 512 resource records. Owner names may point to question label boundaries. Record lengths and IN A/AAAA sizes are checked. Other RDATA is opaque. Unsupported layouts and incomplete records can remain UDP, including truncated replies. No TCP DNS, EDNS extended response code, or general compression chains. No hostname or address-record export. `python core/dns_test.py CLI TSHARK` compares generated queries and responses and checks malformed records separately.

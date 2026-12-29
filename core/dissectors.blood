@@ -68,7 +68,8 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
         if flows.ids.lookup(key) is .Some(id) { f.stream_id=id; f.stream="$id" }
     }
     f.summary="${f.end-body} data bytes"
-    if proto==17 && (f.sp==123 || f.dp==123) && f.end-body>=48 {
+    let dns_port=proto==17 && (f.sp==53 || f.dp==53)
+    if !dns_port && proto==17 && (f.sp==123 || f.dp==123) && f.end-body>=48 {
         let version=d[body]/8%8
         let mode=d[body]%8
         if (version==3 || version==4) && mode>=1 && mode<=5 && d[body+1]<=16 {
@@ -77,7 +78,7 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
             return f
         }
     }
-    if proto==17 && (f.sp==5353 || f.dp==5353) {
+    if !dns_port && proto==17 && (f.sp==5353 || f.dp==5353) {
         let q=question(d,body,f.end).to_u64()
         if q!=0 && be(d,body+2)/2048%16==0 && be(d,q+2)%32768==1 {
             f.label="mDNS"
@@ -89,6 +90,13 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
     if app==1 { f.label="TLS"; f.summary="Record type ${d[body]}, ${be(d,body+3)} bytes" }
     else if app==2 { f.label="HTTP"; f.summary=if d[body]==72 && d[body+1]==84 {"Response"} else {"Request"} }
     else if app>=0x200000 { f.label="DHCP"; f.summary="Message type ${d[app.to_u64()-0x200000]}" }
-    else if app>=0x100000 { f.label="DNS"; f.summary="ID ${be(d,body)}, type ${be(d,app.to_u64()-0x100000)}, answers ${be(d,body+6)}" }
+    else if app>=0x100000 {
+        let q=app.to_u64()-0x100000
+        if !dns_records(d,body,q,f.end) {f.summary="Unsupported or incomplete DNS";return f}
+        f.label="DNS";f.dns_id=be(d,body);f.dns_flags=be(d,body+2);f.dns_type=be(d,q)
+        f.dns_an=be(d,body+6);f.dns_ns=be(d,body+8);f.dns_ar=be(d,body+10)
+        let role=if f.dns_flags>=32768 {"Response ${f.dns_flags%16}"} else {"Query"}
+        f.summary="$role ID ${f.dns_id}, type ${f.dns_type}, answers ${f.dns_an}"
+    }
     f
 }

@@ -18,3 +18,9 @@ Stopping during display pause cleared visible filtering but retained stream mode
 The initial conversation query used to gate the entire workspace. With 32,769 tuples but two hosts this hid valid endpoint data. Enter statistics on overflow without retaining partial rows. Guard empty selection and test switching views at the limit and beyond it.
 
 The maximum unsigned timestamp is valid PCAPNG data, not a missing-value marker. Pass origin validity separately and test both maximum ticks and negative offsets. ICMP has no TCP/UDP tuple; count its protocol layer independently of port availability.
+
+### New filter fields need cache coverage
+Adding DNS to Frame without encoding it in the index made reopened queries silently disagree with fresh scans. HFI3 stores numeric DNS metadata and refuses older formats. Compare indexed and cold filters for nonzero IDs, types and response flags.
+
+### UDP port collisions
+Port-only NTP and mDNS heuristics ran before UDP DNS validation. Source ports 123 and 5353 hid valid questions sent to port 53. Give port 53 precedence, validate the question excluding both reserved endpoints (0 and 65535) for type and class, and keep collision and zero-field fixtures.
