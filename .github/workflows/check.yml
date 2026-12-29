@@ -52,7 +52,7 @@ jobs:
         run: |
           Expand-Archive build/Hemaframe-native-windows-x64.zip blood-native
           $env:TMPDIR = $env:RUNNER_TEMP
-          foreach ($test in @('native/core_test.py','native/regression.py','indexer/test.py')) {
+          foreach ($test in @('native/cache_test.py','native/core_test.py','native/regression.py','indexer/test.py')) {
             python $test blood-native/hemaframe-cli.exe
             if ($LASTEXITCODE -ne 0) { throw "Failed $test" }
           }

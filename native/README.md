@@ -30,6 +30,27 @@ Each extracted Windows build ran for over ten minutes with a unique loopback fil
 
 Peaks are sampled, not OS high-water marks. Minute values are medians. This tests a single synthetic UDP flow per instance, not a busy physical link, many TCP conversations or slow storage. The UI and writer still share a thread.
 
+## Persistent index
+
+With a trusted trace open offline, **F7** explicitly saves `trace.pcap.hfi` alongside it. **F11** opens the original capture using that index. F4 always decodes from scratch. In capture setup F11 still selects segmented mode; while recording F7 pauses the display. CLI equivalents (use absolute paths):
+
+```powershell
+.\hemaframe-cli.exe --save-index C:\Lab\trace.pcap
+.\hemaframe-cli.exe --indexed C:\Lab\trace.pcap "tcp.port == 80"
+.\hemaframe-cli.exe --indexed-summary C:\Lab\trace.pcap "tcp"
+```
+
+The indexed query prints frame, byte offset, captured length and label as TSV. The index stores decoded metadata, not packet bodies. XPRESS Huffman compression precedes Windows user-scope DPAPI protection. Use only trusted local directories. Protection does not authenticate an author or isolate processes running as you. Each reopen verifies the whole capture with SHA-256, so it still reads the file. No automatic reads by MCP, no automatic writes or overwrites. If stale or damaged, use F4; move the old sidecar aside before saving again. A failed rename can leave a protected `.tmp` sibling; it is never opened as an index. Limits: 256 MiB source, 250,000 frames, 48 MiB serialized metadata, local fixed-drive ASCII paths. Processing is synchronous.
+
+`python native/cache_bench.py build/blood/hemaframe-cli.exe PATH_TO_TSHARK` repeats the demo and checks every selected frame number and captured length for `tcp.port == 80 && ip.dst == 192.0.2.14`. Five measured CLI launches per method, rotated after one warm-up; includes output but excludes initial index creation. On Windows 11 with TShark 5.0.1, medians in ms:
+
+|Frames|Scan|Indexed|TShark|One-time build|Sidecar bytes|
+|---:|---:|---:|---:|---:|---:|
+|8,192|20.34|25.64|350.99|37.12|63,142|
+|131,072|81.16|77.32|1595.78|132.89|972,854|
+
+The index was slower on the small trace. At 131,072 frames times overlapped (scan 73.15–91.29 ms, indexed 71.19–87.43 ms). This does not establish a general speedup. Output formats and dissection depth differ. TShark does not use this index.
+
 ## Offline evidence
 
 Run `hemaframe-cli.exe --mcp demo.pcap` through an MCP stdio client. The operator chooses the file at process startup. `capture_summary`, `frame_evidence` and `filter_frames` return metadata, offsets and at most 64 frame numbers per query. No capture or file-opening tool is exposed. Only use a trusted client; metadata and responses to filter queries can reveal sensitive information. No Node runtime is required.
@@ -51,7 +72,7 @@ Ask for `filter_frames` with `tcp && (http || frame.number == 8)`. Expect frames
 
 ## Limits
 
-Session index: up to 250,000 decoded records in memory, not persisted. Default live mode: 100,000 packets or 64 MiB. Capture polling, file I/O and drawing share a thread. The index grows by one row per saved record; filters run on metadata, without rereading previous packets. No guarantee of lossless sustained capture. PCAPNG clocks use each interface’s decimal/binary resolution and signed offset. Unrepresentable, pre-epoch or unsupported clocks show no time. Timestamps are displayed in UTC. Full Wireshark filter semantics and high-DPI behavior are not established. CLI protocol support is partial. NTP v3/v4 and uncompressed mDNS questions are heuristic labels. Comparison reports excluded records when it cannot form a TCP or UDP tuple.
+Session index: up to 250,000 decoded records in memory, optionally persisted. Default live mode: 100,000 packets or 64 MiB. Capture polling, file I/O and drawing share a thread. The index grows by one row per saved record; filters run on metadata, without rereading previous packets. No guarantee of lossless sustained capture. PCAPNG clocks use each interface’s decimal/binary resolution and signed offset. Unrepresentable, pre-epoch or unsupported clocks show no time. Timestamps are displayed in UTC. Full Wireshark filter semantics and high-DPI behavior are not established. CLI protocol support is partial. NTP v3/v4 and uncompressed mDNS questions are heuristic labels. Comparison reports excluded records when it cannot form a TCP or UDP tuple.
 
 ## Developer checks
 

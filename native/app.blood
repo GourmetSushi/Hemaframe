@@ -7,19 +7,20 @@ fn acquire(path:str) -> u64 needs {Driver} {
     let handle=Driver.create(z(path),0x80000000,1,0,3,128,0)
     if handle==0xffffffffffffffff {0} else {handle}
 }
-fn open_book(mut b:Book,mut p:Panel,path:str) needs {Driver,std.sys.Fs,std.sys.Stdio} {
+fn open_book(mut b:Book,mut p:Panel,path:str,cached:bool) needs {Driver,Win,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
+    if cached && !hfi_path(path) {p.note="Index rejected: local files only";return}
     let handle=acquire(path)
     if handle==0 {p.note="File busy or unavailable. Choose an ASCII path.";return}
     let next=Book {}
-    let code=try {load(mut next,path)?} catch {_=>{2}}
-    if code!=0 {let _err=Driver.finish(handle);p.note=if code==4 {"Limit: 250,000 records"} else {"Cannot open capture. Check format and permissions."};return}
+    let code=if cached {if indexed_book(mut next,path,false) {0} else {5}} else {try {load(mut next,path)?} catch {_=>{2}}}
+    if code!=0 {let _err=Driver.finish(handle);p.note=if code==5 {"Index rejected: missing, stale or damaged. Use F4."} else if code==4 {"Limit: 250,000 records"} else {"Cannot open capture. Check format and permissions."};return}
     unlock(mut p);p.guard=handle
     b=move next
     p.tab=0;p.applied="";p.path=path.clone()
     p.query=""
     p.page=0
     p.field=4
-    p.note="Offline    /    Local analysis"
+    p.note=if cached {"Offline    /    Verified index"} else {"Offline    /    F7 save index    F11 indexed open"}
     if b.rows.len()>5 { b.selected=5 }
     bytes_for(mut p,b)
 }
@@ -58,7 +59,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let b=Book {}
     let p=Panel {raw:std.bytes.Bytes.new()}
     let live=Live {flows:Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()},path:target.clone(),rule:rule.clone()}
-    if target.is_empty() {open_book(mut b,mut p,path)} else {p.note="Ready: Loopback    $rule"}
+    if target.is_empty() {open_book(mut b,mut p,path,false)} else {p.note="Ready: Loopback    $rule"}
 
     let devices=Vec.new<Adapter>()
     let adapter:u64=0
@@ -169,11 +170,21 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 }
                 dirty=true;continue
             }
+            if msg==256 && live.handle==0 && key==118 {
+                let fresh=Book {}
+                p.note=if p.guard!=0 && indexed_book(mut fresh,p.path,true) {"Index saved    /    F11 indexed open"} else {"Index not saved: check path, size or existing .hfi"}
+                dirty=true;continue
+            }
+            if msg==256 && live.handle==0 && key==122 {
+                let chosen=pick_file(hwnd,false)
+                if !chosen.is_empty() {open_book(mut b,mut p,chosen,true)}
+                dirty=true;continue
+            }
             if msg==256 && key==118 && live.handle!=0 {
                 if b.paused {let _ok=refilter(mut b,p.applied);bytes_for(mut p,b)} else {b.paused=true}
                 live.refresh=0;continue
             }
-            if msg==256 && key==120 && live.handle==0 && p.saved!="" {open_book(mut b,mut p,p.saved);dirty=true;continue}
+            if msg==256 && key==120 && live.handle==0 && p.saved!="" {open_book(mut b,mut p,p.saved,false);dirty=true;continue}
             if (starting || p.setup) && live.handle==0 {
                 if timer==0 {p.note="Capture unavailable: timer failed";dirty=true;continue}
                 if !prepared && !p.setup {
@@ -198,7 +209,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             }
             if live.handle==0 && (msg==256 && key==115 || click && y<54 && x>=w-250 && x<w-144) {
                 let chosen=pick_file(hwnd,false)
-                if !chosen.is_empty() {open_book(mut b,mut p,chosen)}
+                if !chosen.is_empty() {open_book(mut b,mut p,chosen,false)}
                 dirty=true;continue
             }
             if msg==256 && key==114 || click && y<54 && x>=390 && x<469 {
@@ -228,7 +239,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 p.tab=0;p.query="";p.applied="";let _ok=refilter(mut b,"");bytes_for(mut p,b);p.note="Packets";dirty=true;continue
             }
             if msg==256 && key==117 || click && y<54 && x>=w-431 && x<w-330 { p.light=!p.light }
-            if live.handle==0 && click && y<54 && x>=w-330 && x<w-250 {open_book(mut b,mut p,demo_path())}
+            if live.handle==0 && click && y<54 && x>=w-330 && x<w-250 {open_book(mut b,mut p,demo_path(),false)}
             if msg==256 && key==38 || msg==522 && key/65536%65536<32768 {if b.selected>0 {b.selected-=1}}
             if msg==256 && key==40 || msg==522 && key/65536%65536>=32768 {if b.selected+1<b.visible.len() {b.selected+=1}}
             if click && y>=150 && y<h-289 {

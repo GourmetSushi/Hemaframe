@@ -6,7 +6,28 @@
     dir:u64=0, title:u64=0, flags:u32=0, offset:u16=0, ext:u16=0, suffix:u64=0, data:u64=0,
     hook:u64=0, template:u64=0, more:u64=0, reserved:u32=0, extra:u32=0
 }
+@repr(C) struct HfiBlob { size:u32=0, padding:u32=0, address:u64=0 }
 extern service Win {
+ fn publish_index(@ptr src:[u8],@ptr dst:[u8]) -> i32 = "MoveFileA";
+ fn pid() -> u32 = "GetCurrentProcessId";
+ fn discard_temp(file:u64,kind:u32,@ptr info:[u8],size:u32) -> i32 = "SetFileInformationByHandle";
+ fn pack_start(kind:u32,options:u64,mut ctx:u64) -> i32 = "CreateCompressor";
+ fn unpack_start(kind:u32,options:u64,mut ctx:u64) -> i32 = "CreateDecompressor";
+ fn pack_end(ctx:u64) -> i32 = "CloseCompressor";
+ fn unpack_end(ctx:u64) -> i32 = "CloseDecompressor";
+ fn pack_data(ctx:u64,@ptr src:[u8],size:u64,@ptr mut dst:[u8],cap:u64,mut written:u64) -> i32 = "Compress";
+ fn unpack_data(ctx:u64,@ptr src:[u8],size:u64,@ptr mut dst:[u8],cap:u64,mut written:u64) -> i32 = "Decompress";
+ fn copy_out(@ptr mut dst:[u8],src:u64,count:u64) -> u64 = "memmove";
+ fn copy_in(dst:u64,@ptr src:[u8],count:u64) -> u64 = "memcpy";
+ fn protect(mut input:HfiBlob,description:u64,entropy:u64,reserved:u64,prompt:u64,flags:u32,mut result:HfiBlob) -> i32 = "CryptProtectData";
+ fn unprotect(mut input:HfiBlob,description:u64,entropy:u64,reserved:u64,prompt:u64,flags:u32,mut result:HfiBlob) -> i32 = "CryptUnprotectData";
+ fn release_blob(addr:u64) -> u64 = "LocalFree";
+ fn hash_open(mut alg:u64,@ptr name:[u8],provider:u64,flags:u32) -> i32 = "BCryptOpenAlgorithmProvider";
+ fn hash_close(alg:u64,flags:u32) -> i32 = "BCryptCloseAlgorithmProvider";
+ fn hash_new(alg:u64,mut ctx:u64,obj:u64,len:u32,key:u64,keylen:u32,flags:u32) -> i32 = "BCryptCreateHash";
+ fn hash_data(ctx:u64,@ptr data:[u8],len:u32,flags:u32) -> i32 = "BCryptHashData";
+ fn hash_end(ctx:u64,@ptr mut data:[u8],len:u32,flags:u32) -> i32 = "BCryptFinishHash";
+ fn hash_free(ctx:u64) -> i32 = "BCryptDestroyHash";
  fn allocate(flags:u32,n:u64) -> u64 = "GlobalAlloc";
  fn dispose_mem(addr:u64) -> u64 = "GlobalFree";
  fn open(mut pick:Picker) -> i32 = "GetOpenFileNameA";

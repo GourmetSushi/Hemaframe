@@ -1,0 +1,218 @@
+// HFI1: explicit Windows user-bound sidecars, never consulted by MCP or ordinary open.
+// Windows XPRESS Huffman buffer mode. Unpack only after user-scope DPAPI succeeds.
+fn hfi_pack(data:[u8],encode:bool) -> Vec<u8> needs {Win} {
+    let ctx:u64=0
+    let empty=Vec.new<u8>()
+    if data.is_empty() || data.len()>50331648 {return empty}
+    let ok=if encode {Win.pack_start(4,0,mut ctx)} else {Win.unpack_start(4,0,mut ctx)}
+    if ok==0 {return empty}
+    let probe=Vec.filled<u8>(1,0)
+    let n:u64=0
+    let _size=if encode {Win.pack_data(ctx,data,data.len(),mut probe,0,mut n)} else {Win.unpack_data(ctx,data,data.len(),mut probe,0,mut n)}
+    let result=Vec.new<u8>()
+    if n>0 && n<=50331648 {
+        let written:u64=0
+        let buf=Vec.filled<u8>(n,0)
+        let rc=if encode {Win.pack_data(ctx,data,data.len(),mut buf,n,mut written)} else {Win.unpack_data(ctx,data,data.len(),mut buf,n,mut written)}
+        if rc!=0 && written>0 && written<=n {
+            if written==n {result=move buf}
+            else if encode {for i in 0..written {result.push(buf[i])}}
+        }
+    }
+    let _closed=if encode {Win.pack_end(ctx)} else {Win.unpack_end(ctx)}
+    result
+}
+fn sealed(data:[u8],encode:bool) -> Vec<u8> needs {Win,std.Unsafe} {
+    let out=Vec.new<u8>()
+    if data.is_empty() || data.len()>50331648 {return out}
+    let addr=Win.allocate(64,data.len())
+    if addr==0 {return out}
+    let _copied=Win.copy_in(addr,data,data.len())
+    let input=HfiBlob {size:data.len().to_u32(),address:addr}
+    let result=HfiBlob {}
+    let ok=if encode {Win.protect(mut input,0,0,0,0,1,mut result)} else {Win.unprotect(mut input,0,0,0,0,1,mut result)}
+    let _free=Win.dispose_mem(addr)
+    if ok!=0 && result.address!=0 {
+        if result.size<=50331648 {
+            out=Vec.filled<u8>(result.size.to_u64(),0)
+            if result.size>0 {let _copy=Win.copy_out(mut out,result.address,result.size.to_u64())}
+        }
+        let _released=Win.release_blob(result.address)
+    }
+    out
+}
+fn hash_source(fd:std.os.Fd,ctx:u64,size:u64) -> bool needs {Win,std.sys.Fs} fails {std.sys.IoError} {
+    let at:u64=0
+    let block=std.bytes.Bytes.new()
+    while at<size {
+        block.clear()
+        let n=if size-at>1048576 {1048576} else {size-at}
+        if std.sys.Fs.read_at(fd,at,n,mut block)?!=n || Win.hash_data(ctx,block.view_of(),n.to_u32(),0)!=0 {return false}
+        at+=n
+    }
+    true
+}
+fn fingerprint(path:str,mut digest:Vec<u8>) -> u64 needs {Win,std.sys.Fs} fails {std.sys.IoError} {
+    let fd=std.sys.Fs.open(path,std.sys.OpenHow.Read)?
+    let size=try {std.sys.Fs.size(fd)?} catch {_=>{0}}
+    let ctx:u64=0
+    let good=false
+    let provider:u64=0
+    let sha=[83u8,0,72,0,65,0,50,0,53,0,54,0,0,0]
+    if size>=24 && size<=268435456 && Win.hash_open(mut provider,sha,0,0)==0 && Win.hash_new(provider,mut ctx,0,0,0,0,0)==0 {
+        good=try {hash_source(fd,ctx,size)?} catch {_=>{false}}
+        if Win.hash_end(ctx,mut digest,32,0)!=0 {good=false}
+        let _destroy=Win.hash_free(ctx)
+    }
+    if provider!=0 {let _alg=Win.hash_close(provider,0)}
+    std.sys.Fs.close(move fd)?
+    if good {size} else {0}
+}
+
+fn hfi_num(mut data:Vec<u8>,n:u64) {
+    let v=n
+    for _i in 0..4 {data.push((v%256).to_u8());v/=256}
+}
+fn hfi_str(mut data:Vec<u8>,s:str) {
+    data.push(s.len().to_u8())
+    for i in 0..s.len() {data.push(s.byte(i))}
+}
+// DPAPI may accept trailing bytes. Check the complete stored envelope first.
+fn envelope_sum(data:[u8],mut digest:Vec<u8>) -> bool needs {Win} {
+    let alg:u64=0
+    let ctx:u64=0
+    let sha=[83u8,0,72,0,65,0,50,0,53,0,54,0,0,0]
+    if Win.hash_open(mut alg,sha,0,0)!=0 {return false}
+    let ok=false
+    if Win.hash_new(alg,mut ctx,0,0,0,0,0)==0 {
+        ok=Win.hash_data(ctx,data,data.len().to_u32(),0)==0 && Win.hash_end(ctx,mut digest,32,0)==0
+        let _end=Win.hash_free(ctx)
+    }
+    let _free=Win.hash_close(alg,0)
+    ok
+}
+fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} {
+    let data=Vec.new<u8>()
+    hfi_num(mut data,0x31494648)
+    for byte in digest {data.push(byte)}
+    hfi_num(mut data,b.rows.len())
+    for row in b.rows {
+        if data.len()>50327552 {return false}
+        hfi_num(mut data,row.offset%4294967296)
+        hfi_num(mut data,row.offset/4294967296)
+        hfi_num(mut data,row.size)
+        for n in [row.f.net_at,row.f.trans_at,row.f.sp,row.f.dp,row.f.stream_id,row.f.seq,row.f.flags.to_u64(),row.f.body,row.f.end] {hfi_num(mut data,n)}
+        for s in [row.stamp.clone(),row.f.label.clone(),row.f.network.clone(),row.f.transport.clone(),row.f.src.clone(),row.f.dst.clone(),row.f.stream.clone(),row.f.summary.clone()] {
+            if s.len()>255 {return false}
+            hfi_str(mut data,s)
+        }
+    }
+    let packed=hfi_pack(data,true)
+    let payload=sealed(packed,true)
+    let check=Vec.filled<u8>(32,0)
+    if payload.is_empty() || payload.len()>50331616 || !envelope_sum(payload,mut check) {return false}
+    let temp="$path.${Win.pid()}.${Win.ticks()}.tmp"
+    if !local_output(temp) {return false}
+    let file=Driver.create(z(temp),0x40010000,0,0,1,128,0)
+    if file==0xffffffffffffffff || file==0 {return false}
+    let ok=write_bytes(file,check) && write_bytes(file,payload)
+    if !ok {let _discard=Win.discard_temp(file,4,[1u8],1)}
+    if Driver.finish(file)==0 || !ok {return false}
+    // Same directory, no replacement. Never delete a pathname after releasing our handle.
+    Win.publish_index(z(temp),z(path))!=0
+}
+fn restore_rows(mut b:Book,data:[u8],digest:[u8],size:u64) -> bool {
+    if data.len()<40 || u32at(data,0,true)!=0x31494648 {return false}
+    for i in 0..32 {if data[i+4]!=digest[i] {return false}}
+    let count=u32at(data,36,true)
+    if count>250000 {return false}
+    let at:u64=40
+    let previous:u64=24
+    for _i in 0..count {
+        if data.len()-at<48 {return false}
+        let offset=u32at(data,at,true)+u32at(data,at+4,true)*4294967296
+        let length=u32at(data,at+8,true)
+        if offset<previous || offset>size || length>size-offset {return false}
+        previous=offset+length
+        let flags=u32at(data,at+36,true)
+        if flags>255 {return false}
+        let f=Frame {net_at:u32at(data,at+12,true),trans_at:u32at(data,at+16,true),sp:u32at(data,at+20,true),dp:u32at(data,at+24,true),stream_id:u32at(data,at+28,true),seq:u32at(data,at+32,true),flags:flags.to_u8(),body:u32at(data,at+40,true),end:u32at(data,at+44,true)}
+        if f.net_at>length || f.trans_at>length || f.body>length || f.end>length || f.sp>65535 || f.dp>65535 {return false}
+        at+=48
+        let stamp=""
+        for k in 0..8 {
+            if at>=data.len() {return false}
+            let end=at+1+data[at].to_u64()
+            if end>data.len() {return false}
+            for i in at+1..end {if data[i]<32 || data[i]>126 {return false}}
+            let s=try {std.text.from_utf8_slice(data[at+1..end])?} catch {_=>{return false}}
+            if k==0 {stamp=s.clone()} else if k==1 {f.label=s.clone()} else if k==2 {f.network=s.clone()} else if k==3 {f.transport=s.clone()} else if k==4 {f.src=s.clone()} else if k==5 {f.dst=s.clone()} else if k==6 {f.stream=s.clone()} else {f.summary=s.clone()}
+            at=end
+        }
+        append_row(mut b,move f,offset,length,stamp)
+    }
+    at==data.len()
+}
+fn read_hfi(mut b:Book,path:str,digest:[u8],size:u64) -> bool needs {Win,std.Unsafe,std.sys.Fs} fails {std.sys.IoError} {
+    let fd=std.sys.Fs.open(path,std.sys.OpenHow.Read)?
+    let len=try {std.sys.Fs.size(fd)?} catch {_=>{0}}
+    let buf=std.bytes.Bytes.new()
+    let got=if len>=40 && len<=50331648 {try {std.sys.Fs.read_at(fd,0,len,mut buf)?} catch {_=>{0}}} else {0}
+    std.sys.Fs.close(move fd)?
+    if got==0 || got!=len {return false}
+    let check=Vec.filled<u8>(32,0)
+    if !envelope_sum(buf.view_of()[32..len],mut check) {return false}
+    for i in 0..32 {if check[i]!=buf.view_of()[i] {return false}}
+    let packed=sealed(buf.view_of()[32..len],false)
+    let data=hfi_pack(packed,false)
+    restore_rows(mut b,data,digest,size)
+}
+
+fn hfi_path(path:str) -> bool needs {Driver} {
+    if !local_output(path) {return false}
+    for i in 0..path.len() {if path.byte(i)<32 || path.byte(i)>126 {return false}}
+    let attr=Driver.attrs(z(path))
+    attr!=0xffffffff && attr/1024%2==0 && attr/16%2==0
+}
+// Caller holds a deny-write guard on the source through the last use of the Book.
+fn indexed_book(mut b:Book,path:str,save:bool) -> bool needs {Driver,Win,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
+    let side="$path.hfi"
+    if !hfi_path(path) || !local_output(side) {return false}
+    if save {
+        if Driver.attrs(z(side))!=0xffffffff {return false}
+    } else if !hfi_path(side) {return false}
+    let digest=Vec.filled<u8>(32,0)
+    let size=try {fingerprint(path,mut digest)?} catch {_=>{0}}
+    if size==0 {return false}
+    if save {
+        let code=try {load(mut b,path)?} catch {_=>{2}}
+        return code==0 && save_rows(b,side,digest)
+    }
+    if !hfi_path(side) {return false}
+    let lock=acquire(side)
+    if lock==0 {return false}
+    let ok=try {read_hfi(mut b,side,digest,size)?} catch {_=>{false}}
+    let _closed=Driver.finish(lock)
+    ok
+}
+fn index_cmd(path:str,save:bool,expr:str,compact:bool) -> u8 needs {Driver,Win,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
+    if !hfi_path(path) {return 2}
+    let lock=acquire(path)
+    if lock==0 {return 2}
+    let b=Book {}
+    let ok=indexed_book(mut b,path,save)
+    let _closed=Driver.finish(lock)
+    if !ok {return 2}
+    try {
+        if save {std.sys.Stdio.write_out("Indexed ${b.rows.len()} frames\n")?;return 0}
+        if !refilter(mut b,expr) {return 3}
+        if compact {std.sys.Stdio.write_out("${summary(b)}\n")?;return 0}
+        let out=std.bytes.Bytes.new()
+        for i in b.visible {
+            out.push_str("${i+1}\t${b.rows[i].offset}\t${b.rows[i].size}\t${b.rows[i].f.label}\n")
+            if out.len()>=65536 {std.sys.Stdio.write_out(out)?;out.clear()}
+        }
+        if out.len()>0 {std.sys.Stdio.write_out(out)?}
+        0
+    } catch {_=>{2}}
+}
