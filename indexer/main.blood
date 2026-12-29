@@ -5,15 +5,17 @@ fn u16(d:[u8],i:u64,le:bool) -> u64 {
 fn u32at(d:[u8],i:u64,le:bool) -> u64 {
     if le { u16(d,i,le)+65536*u16(d,i+2,le) } else { u16(d,i,le)*65536+u16(d,i+2,le) }
 }
-fn index(fd:std.os.Fd, mode:str, expr:str) -> u8 needs {std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError} {
+fn index(fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs {std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError} {
     let outbound=Half {}
     let inbound=Half {}
     let first_peer=""
     let terms=Vec.new<Term>()
-    if mode=="--analyze" && !parse_filter(expr,mut terms) { return 3 }
+    if (mode=="--analyze" || mode=="--inspect") && !parse_filter(expr,mut terms) { return 3 }
     let flows=Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()}
     let links=Vec.new<u32>()
     let size=std.sys.Fs.size(fd)?
+    if limit>size { return 2 }
+    if limit>0 { size=limit }
     if size<24 { return 2 }
     let buf=std.bytes.Bytes.new()
     if std.sys.Fs.read_at(fd,0,24,mut buf)?!=24 { return 2 }
@@ -39,14 +41,21 @@ fn index(fd:std.os.Fd, mode:str, expr:str) -> u8 needs {std.sys.Fs,std.sys.Stdio
             buf.clear()
             let len=std.sys.Fs.read_at(fd,start,1048576,mut buf)?
             let need=if size-start<1048576 { size-start } else { 1048576 }
-            if len!=need || len<12 { return 2 }
+            if len<need || len<12 { return 2 }
         }
         let i=at-start
+        let stamp="-"
         let interface_id:u64=0
         let offset:u64=0
         let cap:u64=0
         if !ng {
             if size-at<16 { return 2 }
+            if mode=="--inspect" {
+                let sec=u32at(buf,i,le)
+                let part=u32at(buf,i+4,le)
+                let us=if magic==0x4d3cb2a1 || magic==0xa1b23c4d {part/1000} else {part}
+                stamp="${sec*1000000+us}"
+            }
             cap=u32at(buf,i+8,le)
             if cap>size-at-16 || cap>u32at(buf,i+12,le) { return 2 }
             offset=at+16
@@ -112,6 +121,9 @@ fn index(fd:std.os.Fd, mode:str, expr:str) -> u8 needs {std.sys.Fs,std.sys.Stdio
             }
             if !accepts(terms,f,count,cap) { continue }
             detail="\t${f.label}\t${f.stream}\t${f.src}:${f.sp} -> ${f.dst}:${f.dp}\t${f.summary}"
+            if mode=="--inspect" {
+                detail="$detail\t${f.network}\t${f.net_at}\t${f.transport}\t${f.trans_at}\t${f.body}\t${f.end}\t${f.sp}\t${f.dp}\t$stamp\t${f.src}\t${f.dst}"
+            }
         }
         out.push_u64(count)
         out.push_byte(9)
@@ -122,7 +134,7 @@ fn index(fd:std.os.Fd, mode:str, expr:str) -> u8 needs {std.sys.Fs,std.sys.Stdio
         out.push_byte(10)
         if out.len()>=65536 { std.sys.Stdio.write_out(out)?; out.clear() }
     }
-    if std.sys.Fs.size(fd)?!=size { return 2 }
+    if limit==0 && std.sys.Fs.size(fd)?!=size { return 2 }
     if mode=="--follow" {
         let code=assemble(fd,mut outbound)?
         if code!=0 { return code }
@@ -134,13 +146,19 @@ fn index(fd:std.os.Fd, mode:str, expr:str) -> u8 needs {std.sys.Fs,std.sys.Stdio
 pub fn main() -> u8 {
     provide {std.sys.Host} {
         let args=std.os.args()
-        if args.len()!=1 && args.len()!=3 { return 2 }
-        let mode=if args.len()==3 { args[1].clone() } else { "index" }
-        if mode!="index" && mode!="--analyze" && mode!="--follow" { return 3 }
-        let expr=if args.len()==3 {args[2].clone()} else {""}
+        if args.len()!=1 && args.len()!=3 && args.len()!=4 { return 2 }
+        let mode=if args.len()>=3 { args[1].clone() } else { "index" }
+        if mode!="index" && mode!="--analyze" && mode!="--follow" && mode!="--inspect" { return 3 }
+        let limit:u64=0
+        if args.len()==4 {
+            if mode!="--inspect" { return 3 }
+            limit=try { std.num.parse_u64(args[3])? } catch { _ => { return 3 } }
+            if limit<24 { return 3 }
+        }
+        let expr=if args.len()>=3 {args[2].clone()} else {""}
         try {
             let fd=std.sys.Fs.open(args[0],std.sys.OpenHow.Read)?
-            let status=try { index(fd,mode,expr)? } catch { _ => { 2 } }
+            let status=try { index(fd,mode,expr,limit)? } catch { _ => { 2 } }
             std.sys.Fs.close(move fd)?
             status
         } catch { _ => { 2 } }

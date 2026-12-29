@@ -6,7 +6,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Hemaframe")]
-[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
 class Desktop : Form {
     readonly WebView2 view = new WebView2();
     readonly bool test;
@@ -64,6 +64,6 @@ class Desktop : Form {
             Environment.ExitCode=1;
             var bench=new Workbench();bench.Shown+=(s,e)=>bench.Acceptance(args);Application.Run(bench);return;
         }
-        if(test)Application.Run(new Desktop(true));else Application.Run(new Workbench());
+        if(test)Application.Run(new Desktop(true));else Application.Run(new Studio());
     }
 }

@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR")) as tmp:
             "NOTICE.txt",
         ]:
             (out / Path(member).name).write_bytes(z.read(member))
+    from icon import render
+    render(Path(tmp)/"mark.ico")
     exe = out / "Hemaframe.exe"
     subprocess.run(
         [
@@ -49,21 +51,28 @@ with tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR")) as tmp:
             "/nologo",
             "/platform:x64",
             "/target:winexe",
+            "/win32icon:"+str(Path(tmp)/"mark.ico"),
+            "/codepage:65001",
             "/out:" + str(exe),
             "/resource:Hemaframe.html,viewer",
             *["/reference:" + str(out / f) for f in libs],
-            "Launcher.cs", "Workbench.cs",
+            "Launcher.cs", "Workbench.cs", "Studio.cs", "Capture.cs",
         ],
         check=True,
     )
     subprocess.run([sys.executable, "-B", "build.py", "."],cwd="indexer",check=True)
     shutil.copyfile("indexer/build/app.exe",out/"FrameIndex.exe")
+    shutil.copyfile("indexer/build/app.exe",out/"hemaframe-cli.exe")
     shutil.copyfile("WORKBENCH.md",out/"START-HERE.txt")
     subprocess.run(["node", "-e", "const fs=require('fs');"+Path('parser.js').read_text(encoding='utf-8')+"\ninit(fs.readFileSync('core.wasm'));fs.writeFileSync(process.argv[1],demo());",str(out/'demo.pcap')],check=True)
     shutil.copyfile("LICENSE", out / "Hemaframe-LICENSE")
     shutil.copytree("blood-notices", out / "blood-notices")
-    subprocess.run([sys.executable, "desktop_test.py", exe], check=True)
+    if not __debug__: raise RuntimeError("Assertions required")
+    for script in ("indexer/native_test.py", "inspect_test.py"):
+        subprocess.run([sys.executable,script,out/"hemaframe-cli.exe",out/"demo.pcap"],check=True)
+    if os.getenv("GITHUB_ACTIONS") != "true":
+        subprocess.run([sys.executable, "desktop_test.py", exe], check=True)
     shutil.make_archive("Hemaframe-windows-x64", "zip", out)
     with zipfile.ZipFile("Hemaframe-cli-windows-x64.zip", "w", zipfile.ZIP_DEFLATED) as cli:
-        for f in [out/"FrameIndex.exe", out/"demo.pcap", out/"START-HERE.txt", out/"Hemaframe-LICENSE", *(out/"blood-notices").rglob("*")]:
+        for f in [out/"hemaframe-cli.exe", out/"FrameIndex.exe", out/"demo.pcap", out/"START-HERE.txt", out/"Hemaframe-LICENSE", *(out/"blood-notices").rglob("*")]:
             if f.is_file(): cli.write(f, f.relative_to(out))

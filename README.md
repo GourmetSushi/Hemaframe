@@ -1,18 +1,29 @@
 # Hemaframe
 
-Follow a TCP conversation without losing the packet list. Compare two traces and give an agent frame references instead of packet contents.
+Inspect live packets on Windows, follow a TCP stream or compare two traces locally. The Blood CLI reads saved captures without Wireshark.
 
-**[Windows x64 desktop ZIP](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/Hemaframe-windows-x64.zip)** · **[Single HTML file](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/Hemaframe.html)**
+**[Windows downloads](https://github.com/GourmetSushi/Hemaframe/releases)** · [Quick start, commands and measurements](WORKBENCH.md)
 
-Extract the ZIP and run **Hemaframe.exe**. Open `demo.pcap`, apply `tcp.port == 80 && http`, then follow stream 0. Check frames 6 and 7 against the request and response. The default Windows workbench launches directly, not in a browser. The binaries are unsigned.
+The live inspector is a **0.4 preview**. The older stable 0.3 ZIP has the record-then-open workbench. Extract the full preview ZIP and run **Hemaframe.exe**. The binaries are unsigned.
 
-**[Standalone Blood CLI](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/Hemaframe-cli-windows-x64.zip)** · [Commands, limits and benchmark method](WORKBENCH.md)
+![Hemaframe packet inspector with synthetic DNS and HTTP frames](inspector.png)
+
+### Try it
+
+1. **Without a driver:** click Demo, filter `tcp.port == 80 && http`, then select a port to see the matching bytes. Streams & export opens the separate workbench. Follow stream 0 there to read the demo request and response.
+2. **With [Npcap](https://npcap.com/):** select an authorized interface, narrow Capture BPF to your own test traffic, and choose a new `.pcap` file. Click Start capture. Pause display to inspect a frame without stopping the recorder. Press F8 to stop, then Reopen. A blank capture filter saves all visible traffic, not just displayed rows.
+3. **To compare:** click Compare, then Show new flows. Click HTTP for the supporting frame. The optional local MCP server can report field ranges without returning packet contents.
+
+![Loopback test: three UDP packets arrive, disappear under a TCP display filter, then reappear before Stop](live-inspector.gif)
+
+The clip uses generated loopback traffic. It shows selected application frames, not real-time playback. The live inspector rescans complete PCAP prefixes and is intended for short investigations. Defaults: 25,000 packets or 64 MiB. The grid accepts up to 100,000 matches; use the paged workbench or CLI for larger results. Physical traffic and sustained throughput are unverified.
 
 | Component | What actually runs |
 | --- | --- |
-| FrameIndex.exe | Independent Blood reader, indexer, packet labels, filter subset and bounded TCP reconstruction. No Wireshark, JavaScript, .NET or driver required for this CLI. |
-| Windows workbench | C# WinForms around that engine, paged results and background row export. Optional TShark for its full filters and protocol registry. Live capture requires dumpcap, Npcap and permission. |
-| Compare captures | Embedded WebView2 or the standalone HTML, using JavaScript and Blood WebAssembly. The optional Node MCP server uses the same small-file parser. |
+| hemaframe-cli.exe (also FrameIndex.exe) | Blood reads PCAP/PCAPNG, labels packets, calculates field boundaries, evaluates a filter subset and reconstructs bounded TCP previews. |
+| Windows inspector | WinForms calls Npcap directly in non-promiscuous mode and writes PCAP. A background Blood CLI query supplies the table. No dumpcap needed for this path. |
+| Streams & export | The existing paged workbench retains optional TShark filters, registry lookup and the short dumpcap fallback. |
+| Compare | WebView2 with JavaScript and Blood WebAssembly. The optional Node MCP server shares this small-file parser, not the native CLI. |
 
 Three Wireshark reports influenced the design: [keep the followed stream isolated](https://gitlab.com/wireshark/wireshark/-/work_items/21889), [preserve filters across switches](https://gitlab.com/wireshark/wireshark/-/work_items/21731) and [keep navigation available while exporting](https://gitlab.com/wireshark/wireshark/-/work_items/20840). Hemaframe preserves engine drafts, not profile macros, and exports rows, not SMB objects. For deep dissection use Wireshark. This project does not claim feature parity.
 
@@ -60,5 +71,7 @@ node check.mjs && node spec.mjs && node evidence.test.mjs && node build.mjs
 For the native CLI use `cd indexer`, `python build.py .` and `python test.py` with Blood 0.0.25, LLVM clang and MinGW GCC on Windows x64. Return to the repository root for packaging.
 
 Optional: `python browser_test.py` drives Edge on Windows and refreshes the screenshot. `python windows.py` downloads a hash-pinned WebView2 SDK, builds the Windows ZIP with .NET Framework and tests the desktop window. `python fixtures.py` uses curl to fetch four pinned public Wireshark test captures into temporary storage and checks packet counts. No third-party captures are bundled.
+
+For desktop tests, extract the archive, then run `python offline_test.py path/to/Hemaframe.exe`. On a Windows host with Npcap, `python live_test.py path/to/Hemaframe.exe` explicitly starts loopback capture with a filter restricted to the test sockets. No network capture runs in hosted CI.
 
 Independent project, not affiliated with Wireshark. Apache-2.0 for original code; see `blood-notices/` for third-party terms.

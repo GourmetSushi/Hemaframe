@@ -1,4 +1,4 @@
-name: Check offline viewer
+name: Hemaframe checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -13,3 +13,35 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node evidence.test.mjs && node client.test.mjs
       - run: node check.mjs && node spec.mjs && node build.mjs && git diff --exit-code -- Hemaframe.html
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify Blood toolchain and build portable distribution
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP blood.zip
+          Invoke-WebRequest https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-windows-x86_64.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914') { throw 'Unexpected Blood archive' }
+          $dir = Join-Path $env:RUNNER_TEMP blood
+          Expand-Archive $zip $dir
+          $env:BLOOD = (Get-ChildItem $dir -Recurse -Filter blood.exe | Select-Object -First 1).FullName
+          if (!$env:BLOOD) { throw 'Compiler missing' }
+          & $env:BLOOD --version
+          gcc --version
+          clang --version
+          python windows.py
+      - name: Check capture formats and malformed input
+        run: python indexer/test.py indexer/build/app.exe
+      - name: Smoke test extracted offline inspector
+        shell: pwsh
+        run: |
+          Expand-Archive Hemaframe-windows-x64.zip portable
+          python offline_test.py portable/Hemaframe.exe

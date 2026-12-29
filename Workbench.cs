@@ -63,7 +63,7 @@ sealed class Workbench : Form {
     }
     void Stop(){canceled=true;Terminate(child);status.Text="Stopping. Waiting for process exit…";}
     void ResetData(){if(data!=null)data.Dispose();data=null;if(source!=null)source.Dispose();source=null;pages.Clear();rows=page=0;result.Clear();}
-    void Open(string file){ResetData();path=Path.GetFullPath(file);Text="Hemaframe  /  "+Path.GetFileName(path);filter.Clear();Go(compat.Checked?"filter":"native");}
+    public void Open(string file){ResetData();path=Path.GetFullPath(file);Text="Hemaframe  /  "+Path.GetFileName(path);filter.Clear();Go(compat.Checked?"filter":"native");}
     void RecordTrace(){
         using(var d=new SaveFileDialog{Filter="PCAPNG|*.pcapng",FileName="sample.pcapng"}){
             if(d.ShowDialog()!=DialogResult.OK)return;

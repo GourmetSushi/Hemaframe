@@ -35,7 +35,7 @@ fn parse_filter(expr:str,mut terms:Vec<Term>) -> bool {
     true
 }
 struct Frame {
-    label:str="RAW", network:str="", transport:str="", src:str="", dst:str="", sp:u64=0, dp:u64=0,
+    net_at:u64=0, trans_at:u64=0, label:str="RAW", network:str="", transport:str="", src:str="", dst:str="", sp:u64=0, dp:u64=0,
     stream:str="-", seq:u64=0, flags:u8=0, body:u64=0, end:u64=0, summary:str=""
 }
 fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
@@ -89,6 +89,8 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
     let t=layer(d,link,1).to_u64()
     if t>d.len() { return f }
     let v4=d[n]/16==4
+    f.net_at=n
+    f.trans_at=t
     f.network=if v4 {"IPv4"} else {"IPv6"}
     f.label=f.network.clone()
     f.src=address(d,n+if v4 {12} else {8},v4)
