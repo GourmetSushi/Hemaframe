@@ -1,0 +1,16 @@
+// No service providers: the reusable in-memory path must compile without host access.
+pub fn main() -> u8 {
+    let f=Frame {network:"IPv4",transport:"TCP",src:"192.0.2.9",dst:"203.0.113.5",sp:80,dp:443,flags:16}
+    let terms=Vec.new<Term>()
+    if !parse_filter("tcp.port in {79..81} and tcp.flags.syn == 0 and ip.dst == 203.0.113.0/24",mut terms) {return 1}
+    if !accepts(terms,f,1,60) || field_value("tcp.flags.syn",f,1,60)!="False" {return 2}
+    let flows=Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()}
+    let packet=[69u8,0,0,28,0,0,0,0,64,17,0,0,192,0,2,1,192,0,2,2,0,53,0,80,0,8,0,0]
+    for i in 0..packet.len() {
+        let cut=analyze(packet[0..i],101,mut flows)
+        if cut.transport!="" {return 3}
+    }
+    let full=analyze(packet,101,mut flows)
+    if full.transport!="UDP" || full.dp!=80 {return 4}
+    0
+}

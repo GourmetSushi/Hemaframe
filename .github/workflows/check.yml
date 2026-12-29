@@ -37,6 +37,8 @@ jobs:
           & $env:BLOOD --version
           gcc --version
           clang --version
+          python core/test.py
+          if ($LASTEXITCODE -ne 0) { throw 'Standalone packet consumer failed' }
           python native/build.py
           if ($LASTEXITCODE -ne 0) { throw 'Native build failed' }
           python windows.py
@@ -52,7 +54,12 @@ jobs:
         run: |
           Expand-Archive build/Hemaframe-native-windows-x64.zip blood-native
           $env:TMPDIR = $env:RUNNER_TEMP
-          foreach ($test in @('native/cache_test.py','native/core_test.py','native/regression.py','indexer/test.py')) {
+          Copy-Item blood-native/demo.pcap indexer/build/demo.pcap -Force
+          foreach ($test in @('core/filter_test.py','core/fields_test.py')) {
+            python $test indexer/build/app.exe
+            if ($LASTEXITCODE -ne 0) { throw "Failed standalone $test" }
+          }
+          foreach ($test in @('core/filter_test.py','core/fields_test.py','native/cache_test.py','native/core_test.py','native/regression.py','indexer/test.py')) {
             python $test blood-native/hemaframe-cli.exe
             if ($LASTEXITCODE -ne 0) { throw "Failed $test" }
           }

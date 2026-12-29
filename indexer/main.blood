@@ -1,10 +1,4 @@
 namespace frameindex
-fn u16(d:[u8],i:u64,le:bool) -> u64 {
-    if le { d[i].to_u64()+256*d[i+1].to_u64() } else { d[i].to_u64()*256+d[i+1].to_u64() }
-}
-fn u32at(d:[u8],i:u64,le:bool) -> u64 {
-    if le { u16(d,i,le)+65536*u16(d,i+2,le) } else { u16(d,i,le)*65536+u16(d,i+2,le) }
-}
 // PCAPNG IDB options: if_tsresol (9) and signed seconds if_tsoffset (14).
 struct Clock { units:u64=1000000, shift:u64=0, valid:bool=true }
 fn interface_clock(d:[u8],le:bool) -> Clock {
@@ -244,6 +238,32 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
 }
 fn cli() -> u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Env} {
         let args=std.os.args()
+        if args.len()>=2 && args[1]=="-Y" {
+            if args.len()<7 || args.len()>69 || args.len()%2==0 || args[3]!="-T" || args[4]!="fields" {return 3}
+            let keys=Vec.new<str>()
+            let j:u64=5
+            while j<args.len() {
+                if args[j]!="-e" || !exportable(args[j+1]) {return 3}
+                keys.push(args[j+1].clone());j+=2
+            }
+            let book=Book {}
+            return try {
+                let status=load(mut book,args[0])?
+                if status!=0 {return status}
+                if !refilter(mut book,args[2]) {return 3}
+                let out=std.bytes.Bytes.new()
+                for i in book.visible {
+                    for col in 0..keys.len() {
+                        if col!=0 {out.push_byte(9)}
+                        out.push_str(field_value(keys[col],book.rows[i].f,i+1,book.rows[i].size))
+                    }
+                    out.push_byte(10)
+                    if out.len()>=65536 {std.sys.Stdio.write_out(out)?;out.clear()}
+                }
+                if out.len()>0 {std.sys.Stdio.write_out(out)?}
+                0
+            } catch {_=>{2}}
+        }
         if args.len()>=2 && args[1]=="--session" {
             if args.len()>3 { return 2 }
             let b=Book {}

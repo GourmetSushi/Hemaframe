@@ -6,3 +6,5 @@
 - Windows text mode added a carriage return to the alpha.2 checksum filename on some GNU readers. Write ASCII bytes with LF and run `sha256sum -c` against the downloaded file.
 - Fingerprinting ran even if no index existed. Check the sidecar first and cap all synchronous index source reads at 256 MiB. The sparse PCAPNG regression would otherwise succeed.
 - A short write to the final `.hfi` blocked every later create-new retry. Stage to a new sibling and publish without replacement only after close succeeds. Fault injection after the checksum verified a clean retry.
+- A bare TCP flag tests field presence in TShark, not whether its bit is set. The old SYN predicate missed four demo frames. Keep separate differential tests for existence and `== 1`, and compare `True`/`False` in fields output.
+- Rewriting aliases without token boundaries turned `ne=` into `!==`. Delimit rewritten operators and require rejection of `ne=`, `gt=` and `eq=` in both CLI builds.

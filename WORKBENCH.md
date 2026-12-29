@@ -14,7 +14,7 @@ Non-promiscuous Ethernet and loopback only. No dumpcap required here. Defaults: 
 
 
 1. Open trace > demo.pcap. Eight synthetic packets should appear. Checksums are placeholders.
-2. Apply `tcp.port == 80 && http` to find frames 6 and 7. Try `dns`, `ip.addr == 192.0.2.14`, `tcp.flags.syn` or `frame.number == 6`. Click Syntax for more. This is a subset, not the full Wireshark language.
+2. Apply `tcp.port == 80 && http` to find frames 6 and 7. Try `dns`, `ip.addr == 192.0.2.14`, `tcp.flags.syn == 1` or `frame.number == 6`. Click Syntax for more. This is a subset, not the full Wireshark language.
 3. Follow stream 0. The packet list isolates six frames while a second window shows GET /index and 200 OK. The Blood preview groups directions, sorts by sequence, drops overlapping bytes and marks gaps. A new bare SYN with a different source or sequence starts another stream. Stream IDs are local to each engine. No decryption, no complete TCP state machine. Missing handshakes, sequence ambiguity and conflicting retransmissions can affect results. Limits: 250,000 streams, 131,072 payload segments and 16 MiB unique bytes per direction for Follow.
 4. Click a native row then Show frame for up to 512 bytes. Blood index skips decoding. Next/Previous move by 200 rows. Export rows saves the full current result as plain text in the background. Use a new filename. No headers or object extraction. Stop can leave partial files. Treat previews and exports as sensitive, untrusted text.
 5. Compare captures opens a separate viewer for small files. It starts on a demo. Load the desired files there. The viewer does not share your workbench selection.

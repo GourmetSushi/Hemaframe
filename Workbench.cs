@@ -38,7 +38,7 @@ sealed class Workbench : Form {
         Add("Open trace",()=>{using(var d=new OpenFileDialog{Filter="Captures|*.pcap;*.pcapng;*.cap|All files|*.*"})if(d.ShowDialog()==DialogResult.OK)Open(d.FileName);});
         Add("Blood index",()=>Go("index"));tools.Controls.Add(compat);LabelFor("Filter");tools.Controls.Add(filter);Add("Apply",()=>Go(compat.Checked?"filter":"native"));
         filter.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;Go(compat.Checked?"filter":"native");}};
-        Add("Syntax",()=>MessageBox.Show(compat.Checked?"Wireshark display filters. Example: http.request && http.host == \"lab.example\"":"Blood: tcp, udp, dns, tls, http, dhcp, arp, icmp, icmpv6, ip, ipv6, tcp.flags.syn, tcp.flags.reset. Compare tcp.port, udp.port, tcp.stream, frame.number, frame.cap_len or ip.addr with ==. Combine with !, && and || (no parentheses). Example: tcp.port == 80 && !http. Stream IDs are independent of TShark.","Filter reference"));
+        Add("Syntax",()=>MessageBox.Show(compat.Checked?"Wireshark display filters. Example: http.request && http.host == \"lab.example\"":"Blood: tcp, udp, dns, tls, http, dhcp, arp, icmp, icmpv6, ip, ipv6, tcp.flags.syn == 1, tcp.flags.reset == 1. Compare tcp.port, udp.port, tcp.stream, frame.number, frame.cap_len or ip.addr with ==. Combine with !, && and || (parentheses supported). Example: tcp.port == 80 && !http. Stream IDs are independent of TShark.","Filter reference"));
         LabelFor("TCP stream");tools.Controls.Add(stream);Add("Follow",async ()=>{await FollowStream(true);});
         compat.CheckedChanged+=(s,e)=>{
             if(compat.Checked){nativeDraft=filter.Text;filter.Text=sharkDraft;}

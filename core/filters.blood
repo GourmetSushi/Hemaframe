@@ -1,0 +1,188 @@
+// Compile to postfix once. A bounded stack avoids recursion during packet scans.
+struct Interval { lo:u64, hi:u64 }
+struct Term { name:str, value:str="", op:str="", n:u64=0, unit:u64=1, ranges:Vec<Interval> = [] }
+fn decimal(s:str) -> u64 {
+    let v=try {std.num.parse_u64(s)?} catch {_=>{return 4294967296}}
+    if v>4294967295 || "$v"!=s {4294967296} else {v}
+}
+fn ipv4_number(s:str) -> u64 {
+    let parts=s.split(".")
+    if parts.len()!=4 {return 4294967296}
+    let result:u64=0
+    for part in parts {
+        let octet=decimal(part)
+        if octet>255 {return 4294967296}
+        result=result*256+octet
+    }
+    result
+}
+fn flag_mask(name:str) -> u64 {
+    if name=="tcp.flags.fin" {1} else if name=="tcp.flags.syn" {2}
+    else if name=="tcp.flags.reset" {4} else if name=="tcp.flags.push" {8}
+    else if name=="tcp.flags.ack" {16} else if name=="tcp.flags.urg" {32} else {0}
+}
+fn alias_word(word:str) -> str {
+    if word=="and" {"&&"} else if word=="or" {"||"} else if word=="not" {"!"}
+    else if word=="eq" || word=="any_eq" {"=="} else if word=="ne" || word=="all_ne" {"!="}
+    else if word=="all_eq" {"==="} else if word=="any_ne" {"!=="}
+    else if word=="gt" {">"} else if word=="ge" {">="} else if word=="lt" {"<"} else if word=="le" {"<="}
+    else {word.clone()}
+}
+fn word_byte(c:u8) -> bool { c>=97 && c<=122 || c>=65 && c<=90 || c>=48 && c<=57 || c==95 || c==46 }
+fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
+    let atom=expr.trim()
+    if atom.is_empty() || depth>32 || terms.len()>=128 { return false }
+    let level:u64=0
+    let split:u64=0
+    let logical=""
+    for i in 0..atom.len() {
+        let c=atom.byte(i)
+        if c>127 { return false }
+        if c==40 { level+=1 }
+        if c==41 { if level==0 { return false }; level-=1 }
+        if level==0 && i+1<atom.len() && (c==124 || c==38) && atom.byte(i+1)==c {
+            if c==124 || logical=="" { split=i; logical=if c==124 {"||"} else {"&&"} }
+        }
+    }
+    if level!=0 { return false }
+    if logical!="" {
+        if !emit(atom[0..split],depth+1,mut terms) || !emit(atom[split+2..atom.len()],depth+1,mut terms) { return false }
+        if terms.len()>=128 {return false}
+        terms.push(Term {name:logical})
+        return true
+    }
+    if atom.starts_with("!") {
+        if !emit(atom[1..atom.len()],depth+1,mut terms) { return false }
+        if terms.len()>=128 {return false}
+        terms.push(Term {name:"!"})
+        return true
+    }
+    if atom.starts_with("(") && atom.ends_with(")") { return emit(atom[1..atom.len()-1],depth+1,mut terms) }
+    let name=atom.clone()
+    let value=""
+    let op=""
+    for sign in ["===","!=="," in ","==","!=",">=","<=",">","<"] {
+        let pair=atom.split(sign)
+        if pair.len()==2 { name=pair[0].trim(); value=pair[1].trim(); op=sign.clone(); break }
+    }
+    let term=Term {name:name.clone(),value:value.clone(),op:op.clone()}
+    let mask=flag_mask(name)
+    if name=="tcp.port" || name=="udp.port" || name=="tcp.srcport" || name=="tcp.dstport" || name=="udp.srcport" || name=="udp.dstport" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" || mask!=0 {
+        let max:u64=if mask!=0 {1} else if name.ends_with("port") {65535} else {4294967295}
+        if op==" in " {
+            if !value.starts_with("{") || !value.ends_with("}") {return false}
+            let body=value[1..value.len()-1].clone()
+            let items=body.split(",")
+            if items.is_empty() || items.len()>64 {return false}
+            for item in items {
+                let ends=item.split("..")
+                if ends.is_empty() || ends.len()>2 {return false}
+                let lo=decimal(ends[0].trim())
+                let hi=decimal(ends[ends.len()-1].trim())
+                if lo>max || hi>max {return false}
+                term.ranges.push(Interval {lo:lo,hi:hi})
+            }
+        } else if op!="" {
+            term.n=decimal(value)
+            if term.n>max {return false}
+        }
+    } else if name=="ip.addr" || name=="ip.src" || name=="ip.dst" {
+        if op!="" {
+            if op!="==" && op!="!=" && op!="===" && op!="!==" {return false}
+            let parts=value.split("/")
+            if parts.is_empty() || parts.len()>2 {return false}
+            term.n=ipv4_number(parts[0])
+            if term.n>4294967295 {return false}
+            if parts.len()==2 {
+                let bits=decimal(parts[1])
+                if bits>32 {return false}
+                for _i in bits..32 {term.unit*=2}
+            }
+        }
+    } else {
+        if op!="" { return false }
+        if name!="dns" && name!="tcp" && name!="udp" && name!="http" && name!="tls" && name!="dhcp" && name!="arp" && name!="ip" && name!="ipv6" && name!="icmp" && name!="icmpv6" && name!="tcp.flags.syn" && name!="tcp.flags.reset" && name!="ntp" && name!="mdns" { return false }
+    }
+    if terms.len()>=128 {return false}
+    terms.push(move term)
+    true
+}
+fn parse_filter(expr:str,mut terms:Vec<Term>) -> bool {
+    if expr.len()>1024 {return false}
+    if expr.trim().is_empty() {return true}
+    let bytes=std.bytes.Bytes.new()
+    let i:u64=0
+    while i<expr.len() {
+        let c=expr.byte(i)
+        if c>126 || c<32 && c!=9 {return false}
+        if word_byte(c) {
+            let start=i
+            while i<expr.len() && word_byte(expr.byte(i)) {i+=1}
+            let word=expr[start..i].clone()
+            let token=alias_word(word)
+            // Delimit rewritten operators: malformed ne= must never become !==.
+            if token!=word {bytes.push_byte(32)}
+            bytes.push_str(token)
+            if token!=word {bytes.push_byte(32)}
+        } else {bytes.push_byte(if c==9 {32} else {c});i+=1}
+    }
+    let expanded=try {bytes.to_str()?} catch {_=>{return false}}
+    emit(expanded,0,mut terms)
+}
+fn cmp_num(a:u64,t:Term) -> bool {
+    if t.op=="" {return true}
+    if t.op==" in " {
+        for span in t.ranges {if a>=span.lo && a<=span.hi {return true}}
+        return false
+    }
+    if t.op=="==" || t.op=="===" {a==t.n} else if t.op=="!=" || t.op=="!==" {a!=t.n} else if t.op==">" {a>t.n} else if t.op=="<" {a<t.n} else if t.op==">=" {a>=t.n} else {a<=t.n}
+}
+fn ip_match(s:str,t:Term) -> bool {
+    let same=if t.unit==1 && !t.value.ends_with("/32") {s==t.value} else {ipv4_number(s)/t.unit==t.n/t.unit}
+    same!=(t.op=="!=" || t.op=="!==")
+}
+fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
+    if terms.is_empty() { return true }
+    let stack=[false; 64]
+    let top:u64=0
+    for testpart in terms {
+        let k=testpart.name
+        if k=="!" { stack[top-1]=!stack[top-1]; continue }
+        if k=="||" || k=="&&" {
+            let a=stack[top-2]
+            let b=stack[top-1]
+            top-=1
+            stack[top-1]=if k=="||" {a||b} else {a&&b}
+            continue
+        }
+        let mask=flag_mask(k)
+        let yes=if k=="tcp" { f.transport=="TCP" }
+            else if k=="udp" { f.transport=="UDP" }
+            else if mask!=0 { f.transport=="TCP" && cmp_num(f.flags.to_u64()/mask%2,testpart) }
+            else if k=="ip" { f.network=="IPv4" }
+            else if k=="ipv6" { f.network=="IPv6" }
+            else if k=="ip.addr" || k=="ip.src" || k=="ip.dst" {
+                if f.network!="IPv4" {false} else if testpart.op=="" {true} else {
+                    let a=ip_match(f.src,testpart)
+                    let b=ip_match(f.dst,testpart)
+                    let all=testpart.op=="===" || testpart.op=="!="
+                    if k=="ip.src" {a} else if k=="ip.dst" {b} else if all {a && b} else {a || b}
+                }
+            }
+            else if k=="tcp.stream" { f.transport=="TCP" && cmp_num(f.stream_id,testpart) }
+            else if k=="frame.number" { cmp_num(id,testpart) }
+            else if k=="frame.cap_len" { cmp_num(size,testpart) }
+            else if k.ends_with("port") {
+                let ok=if k.starts_with("tcp.") { f.transport=="TCP" } else { f.transport=="UDP" }
+                let src=cmp_num(f.sp,testpart)
+                let dst=cmp_num(f.dp,testpart)
+                ok && (if k.ends_with("srcport") {src} else if k.ends_with("dstport") {dst} else if testpart.op=="!=" || testpart.op=="===" {src && dst} else {src || dst})
+            }
+            else if k=="ntp" { f.label=="NTP" }
+            else if k=="mdns" { f.label=="mDNS" }
+            else { (k=="dns" && f.label=="DNS") || (k=="dhcp" && f.label=="DHCP") || (k=="http" && f.label=="HTTP") || (k=="tls" && f.label=="TLS") || (k=="arp" && f.label=="ARP") || (k=="icmp" && f.label=="ICMP") || (k=="icmpv6" && f.label=="ICMPv6") }
+        stack[top]=yes
+        top+=1
+    }
+    stack[0]
+}

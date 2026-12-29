@@ -1,0 +1,10 @@
+fn u16(d:[u8],i:u64,le:bool) -> u64 {
+    if le { d[i].to_u64()+256*d[i+1].to_u64() } else { d[i].to_u64()*256+d[i+1].to_u64() }
+}
+fn u32at(d:[u8],i:u64,le:bool) -> u64 {
+    if le { u16(d,i,le)+65536*u16(d,i+2,le) } else { u16(d,i,le)*65536+u16(d,i+2,le) }
+}
+struct Frame {
+    net_at:u64=0, trans_at:u64=0, label:str="RAW", network:str="", transport:str="", src:str="", dst:str="", sp:u64=0, dp:u64=0,
+    stream_id:u64=0, stream:str="-", seq:u64=0, flags:u8=0, body:u64=0, end:u64=0, summary:str=""
+}

@@ -2,9 +2,9 @@
 
 Find the conversation that changed, then check the bytes that prove it. Hemaframe is a local packet analyzer for Windows. Its native desktop, capture pipeline, CLI, comparison engine and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
 
-**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.2/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.2/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.2) · [Build and tests](native/README.md)
+**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.3/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.3/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.3) · [Build and tests](native/README.md)
 
-**0.5.0-alpha.2 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
+**0.5.0-alpha.3 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
 
 ![Frame 6 in the native desktop: destination port 80 selected alongside bytes 00 50](native/workspace.png)
 
@@ -13,6 +13,14 @@ Find the conversation that changed, then check the bytes that prove it. Hemafram
 1. Type `http` and press Enter. Select frame 6, then **Destination port**. The highlighted `00 50` is port 80 in network byte order. Press **F2** to isolate the TCP stream. **Esc** clears the filter.
 2. **F4** opens your current trace. **F3** takes a baseline and shows frames from TCP or UDP conversations absent from it. This compares bidirectional tuples, not content changes. A changed port counts as a new conversation. Check the excluded-frame warning before drawing conclusions.
 3. For an agent, run `hemaframe-cli.exe --mcp demo.pcap` through a trusted stdio client. Ask for matching frame IDs with `filter_frames`, then verify one with `frame_evidence`. The client cannot start capture, choose another file or retrieve raw payloads. Filter answers can still reveal sensitive metadata.
+
+### Query the same frames from the command line
+
+The [Blood filter library and field export](core/README.md) in source builds support CIDR, sets, port ranges and TCP flag values. A bare TCP flag now tests presence. Use an explicit value for SYN packets:
+
+```powershell
+.\hemaframe-cli.exe demo.pcap -Y "tcp.flags.syn == 1" -T fields -e frame.number -e ip.src -e tcp.dstport
+```
 
 ### Record on an authorized interface
 
@@ -30,7 +38,7 @@ Each saved packet adds one index entry. Changing a display filter checks indexed
 
 [Segmented recording](native/README.md#segmented-recording-source-builds-after-alpha1) is available in alpha.2. Use F11 during setup for multiple bounded files with no automatic deletion. [The 610-second loopback test](native/README.md#sustained-loopback-results) verified 3,660,000 generated UDP packets across 147 files, with zero reported drops.
 
-By default live sessions stop at 100,000 packets or 64 MiB. Offline indexing holds up to 250,000 records. [Persistent index](native/README.md#persistent-index) in source builds: offline F7 saves a local sidecar, F11 reopens the original through it. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
+By default live sessions stop at 100,000 packets or 64 MiB. Offline indexing holds up to 250,000 records. [Persistent index](native/README.md#persistent-index) in alpha.3: offline F7 saves a local sidecar, F11 reopens the original through it. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
 
 [Ranked parity tests](PARITY.md) · [Native guide](native/README.md) · [Apache-2.0](LICENSE) · [Stable releases](https://github.com/GourmetSushi/Hemaframe/releases/latest)
 

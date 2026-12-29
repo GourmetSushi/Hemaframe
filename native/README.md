@@ -30,6 +30,10 @@ Each extracted Windows build ran for over ten minutes with a unique loopback fil
 
 Peaks are sampled, not OS high-water marks. Minute values are medians. This tests a single synthetic UDP flow per instance, not a busy physical link, many TCP conversations or slow storage. The UI and writer still share a thread.
 
+## Filter and export
+
+`hemaframe-cli.exe demo.pcap -Y "tcp.flags.syn == 1" -T fields -e frame.number -e ip.src -e tcp.dstport` selects SYN frames 3 and 4. Bare `tcp.flags.syn` means presence, not true. `ip.src == 192.0.2.0/24 and tcp.port in {80,443,8000..8010}` combines IPv4 and port matching. See core/README.md in the repository for scope and limits.
+
 ## Persistent index
 
 With a trusted trace open offline, **F7** explicitly saves `trace.pcap.hfi` alongside it. **F11** opens the original capture using that index. F4 always decodes from scratch. In capture setup F11 still selects segmented mode; while recording F7 pauses the display. CLI equivalents (use absolute paths):
