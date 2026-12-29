@@ -34,16 +34,19 @@ fn driver_check() -> u8 needs {Driver,std.sys.Stdio} {
 struct Live {
     lib:u64=0, handle:u64=0, file:u64=0, close:u64=0, next:u64=0, stats:u64=0, started:u64=0,
     path:str="", rule:str="", pos:u64=24, link:u32=0, device:str="\\Device\\NPF_Loopback",
+    segmented:bool=false, part:u64=1, total:u64=0, volume:u64=0, current:str="",
     flows:Tracker, drops:str="-", refresh:u64=0
 }
 fn write_bytes(file:u64,d:[u8]) -> bool needs {Driver} {
     let n:u32=0
     Driver.write(file,d,d.len().to_u32(),mut n,0)!=0 && n.to_u64()==d.len()
 }
-fn shutdown(mut s:Live) needs {Driver} {
+fn shutdown(mut s:Live) -> bool needs {Driver} {
+    let ok:i32=1
     if s.handle!=0 { Driver.close(s.close,s.handle); s.handle=0 }
-    if s.file!=0 { let _ok=Driver.finish(s.file); s.file=0 }
+    if s.file!=0 { ok=Driver.finish(s.file); s.file=0 }
     if s.lib!=0 { let _ok=Driver.unload(s.lib); s.lib=0 }
+    ok!=0
 }
 // Refuse network/device namespaces, ADS, traversal and redirected parents before opening Npcap.
 fn local_output(path:str) -> bool needs {Driver} {
@@ -64,7 +67,31 @@ fn local_output(path:str) -> bool needs {Driver} {
     }
     true
 }
+fn sample_drops(mut s:Live) needs {Driver} {
+    s.drops="-"
+    if s.stats!=0 && s.handle!=0 {
+        let counters=Vec.filled<u32>(16,0)
+        if Driver.stats(s.stats,s.handle,mut counters)==0 {s.drops="${counters[1]}"}
+    }
+}
+fn start_part(mut s:Live,path:str) -> str needs {Driver} {
+    if !local_output(path) {return "Invalid segment path"}
+    let fd=Driver.create(z(path),0x40000000,1,0,1,128,0)
+    if fd==0xffffffffffffffff || fd==0 {return "Choose a new writable .pcap file"}
+    let header=[212u8,195,178,161,2,0,4,0,0,0,0,0,0,0,0,0,255,255,0,0,s.link.to_u8(),0,0,0]
+    if !write_bytes(fd,header) {let _failed=Driver.finish(fd);return "Cannot write PCAP header"}
+    if s.file!=0 && Driver.finish(s.file)==0 {
+        let _unused=Driver.finish(fd)
+        return "Previous file close failed; verify both parts"
+    }
+    s.file=fd
+    s.current=path.clone()
+    s.pos=24
+    s.flows=Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()}
+    ""
+}
 fn begin(mut s:Live) -> str needs {Driver,Win} {
+    if s.segmented && s.path.len()>248 {return "Choose a shorter segment path"}
     if !s.path.ends_with(".pcap") || s.rule.trim().is_empty() {return "Choose a new .pcap and specify capture BPF"}
     for i in 0..s.path.len() { if s.path.byte(i)>126 || s.path.byte(i)<32 {return "Use an ASCII capture path"} }
     if !local_output(s.path) {return "Choose a local fixed-drive file, not a link or share"}
@@ -93,16 +120,13 @@ fn begin(mut s:Live) -> str needs {Driver,Win} {
     let kind=Driver.link(link,p)
     if kind!=0 && kind!=1 {return "Ethernet or loopback required"}
     s.link=kind.to_u32()
-    let fd=Driver.create(z(s.path),0x40000000,1,0,1,128,0)
-    if fd==0xffffffffffffffff || fd==0 {return "Choose a new writable .pcap file"}
-    s.file=fd
-    let header=[212u8,195,178,161,2,0,4,0,0,0,0,0,0,0,0,0,255,255,0,0,s.link.to_u8(),0,0,0]
-    if !write_bytes(fd,header) {return "Cannot write PCAP header"}
-    s.pos=24
+    s.total=0;s.part=1;s.volume=24
+    let first=s.path.clone()
+    let result=start_part(mut s,first)
+    if result!="" {return result}
     s.started=Win.ticks()
     s.refresh=0
     s.drops="-"
-    s.flows=Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()}
     ""
 }
 // pcap_next_ex lends both pointers until the next call. Copy once, before any other pcap operation.
@@ -119,7 +143,21 @@ fn pump(mut s:Live,mut b:Book) -> str needs {Driver,Win,std.Unsafe} {
         let hdr=std.ffi.Ptr.from_raw<u32>(head)
         let n=hdr.read_at(2).to_u64()
         if n>65535 || n>hdr.read_at(3).to_u64() {return "Invalid driver record"}
-        if s.pos+16+n>67108864 {return "64 MiB reached"}
+        if s.segmented {
+            let rotate=b.rows.len()>=25000 || s.pos+16+n>67108864
+            if s.volume+16+n+(if rotate {24} else {0})>1073741824 {return "1 GiB session limit"}
+            if rotate {
+                let next=s.part+1
+                let path="${s.path}.$next.pcap"
+                let error=start_part(mut s,path)
+                if error!="" {return "Segment $next stopped: $error"}
+                s.volume+=24;s.part=next
+                b.rows.clear();b.visible.clear();b.selected=0;b.first=0;b.tcp=0;b.udp=0;b.bytes=0
+                let stream=false
+                for t in b.terms {if t.name=="tcp.stream" {stream=true}}
+                if stream {b.terms.clear()}
+            }
+        } else if s.pos+16+n>67108864 {return "64 MiB reached"}
         let packet=std.ffi.Ptr.from_raw<u8>(data)
         let raw=std.ffi.Ptr.from_raw<u8>(head)
         chunk.clear()
@@ -129,7 +167,7 @@ fn pump(mut s:Live,mut b:Book) -> str needs {Driver,Win,std.Unsafe} {
         let stamp=hdr.read_at(0).to_u64()*1000000+hdr.read_at(1).to_u64()
         let frame=analyze(chunk.view_of()[16..16+n],s.link,mut s.flows)
         append_row(mut b,move frame,s.pos+16,n,"$stamp")
-        s.pos+=16+n
+        s.total+=1;s.volume+=16+n;s.pos+=16+n
         if b.rows.len()>=100000 {return "100000 packet limit"}
     }
     ""

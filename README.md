@@ -28,7 +28,9 @@ Each saved packet adds one index entry. Changing a display filter checks indexed
 
 [Compare the same TCP filter against TShark](native/README.md#same-filter-checked-results), with every matching frame and endpoint checked.
 
-Live sessions stop at 100,000 packets or 64 MiB. Offline indexing is in memory, up to 250,000 records. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
+[Segmented recording](native/README.md#segmented-recording-source-builds-after-alpha1) is in source builds only. Use F11 during setup for multiple bounded files with no automatic deletion. [The 610-second loopback test](native/README.md#sustained-loopback-results) verified 3,660,000 generated UDP packets across 147 files, with zero reported drops.
+
+In the alpha.1 download, live sessions stop at 100,000 packets or 64 MiB. Offline indexing is in memory, up to 250,000 records. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
 
 [Ranked parity tests](PARITY.md) · [Native guide](native/README.md) · [Apache-2.0](LICENSE) · [Stable releases](https://github.com/GourmetSushi/Hemaframe/releases/latest)
 

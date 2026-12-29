@@ -4,7 +4,7 @@ Baseline: alpha.1 versus local TShark 5.0.1 (`-h`, `-z help`, `-G defaultprefs`,
 
 |Rank|Gap today → analyst need|Impact / effort|Acceptance check|
 |---|---|---|---|
-|1|Short capture only; BPF works via Npcap, but a 100k/64 MiB stop misses intermittent failures|Critical / high|Run ≥600 s; verify every sequence, excluded traffic, final driver drops, memory plateau, stop and readable file. Compare valid/invalid BPF with libpcap.|
+|1|Alpha.1 stops early; source adds opt-in segmented PCAP to catch intermittent failures. BPF via Npcap|Critical / high|[Passed on loopback](native/README.md#sustained-loopback-results): 610 s, every sequence, excluded traffic, zero reported drops, bounded sampled memory, stop/reopen. Checked valid and malformed BPF with Npcap. Physical link and mixed-load performance unverified.|
 |2|RAM index disappears at close; large cases need fast reopen|High / high|Compare cold/warm IDs and offsets; reject altered, truncated, replaced or corrupt data and caches.|
 |3|Subset of display predicates; no general field export|Critical / high|Compare ordered IDs to `-Y` for existence, sets, ranges, CIDR, strings, multi-value inequality and precedence. Compare selected columns to `-T fields -e`; reject invalid queries.|
 |4|F2 isolates TCP; bounded CLI reconstruction lacks full stream inspection|Critical / high|Compare both directions to `-z follow,tcp,raw,0` plus known bytes for retries, gaps, wrap, reordered, conflicting and reused tuples.|

@@ -46,7 +46,7 @@ fn display(hwnd:u64,view:u64,w:i32,h:i32,b:Book,p:Panel) needs {Win} {
     let _move=Win.resize(view,0,0,w,h,0)
     let previous=Win.send(view,0x172,0,bmp)
     if previous!=0 {let _gone=Win.dispose(previous)}
-    let _title=Win.title(hwnd,z(if p.setup && p.capture!="" {"Hemaframe    /    Capture setup    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.recording {"Hemaframe    /    ${b.visible.len()} shown    /    RECORDING    ${p.note}"} else {"Hemaframe    /    ${b.visible.len()} shown    /    ${p.note}"}))
+    let _title=Win.title(hwnd,z(if p.setup && p.bad_bpf {p.note.clone()} else if p.setup && p.segmented {"Hemaframe    /    Segmented    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.setup && p.capture!="" {"Hemaframe    /    Capture setup    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.recording {"Hemaframe    /    ${b.visible.len()} shown    /    RECORDING    ${p.note}"} else {"Hemaframe    /    ${b.visible.len()} shown    /    ${p.note}"}))
 }
 fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
     let _dpi=Win.scale()
@@ -91,18 +91,22 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if live.handle!=0 {
                 batches+=1
                 let before=b.visible.len()
+                let part=live.part
                 let reason=pump(mut live,mut b)
+                if part!=live.part {
+                    p.saved=live.current.clone();p.path=live.current.clone();p.page=0;p.field=4;p.raw.clear()
+                    if b.terms.is_empty() && p.applied!="" {if p.query==p.applied {p.query=""};p.tab=0;p.applied=""}
+                    live.refresh=0;dirty=true;bytes_for(mut p,b)
+                }
                 if !reason.is_empty() {
-                    shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.recording=false;p.guard=acquire(p.path);p.note=reason.clone();dirty=true
+                    sample_drops(mut live);let closed=shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.recording=false;p.guard=acquire(p.path);p.note=if closed {"$reason / ${live.total} saved / drops ${live.drops}"} else {"File close failed: verify last PCAP / $reason"};dirty=true
                 } else if Win.ticks()>=live.refresh || (b.visible.len()!=before && (before==0 || Win.ticks()-last_draw>=48)) {
                     let ms=Win.ticks()-live.started+1
                     live.refresh=Win.ticks()+100
-                    if live.stats!=0 {
-                        let counters=Vec.filled<u32>(16,0)
-                        if Driver.stats(live.stats,live.handle,mut counters)==0 {live.drops="${counters[1]}"}
-                    }
+                    sample_drops(mut live)
                     let state=if b.paused {"Display paused - recording continues"} else {"LIVE"}
-                    p.note="$state   ${b.rows.len()} saved   ${ms/1000}s   ${b.rows.len()*1000/ms} pkt/s   ${b.bytes*1000/ms/1024} KiB/s   drops ${live.drops}"
+                    let mode=if live.segmented {"$state part ${live.part}"} else {state.clone()}
+                    p.note="$mode   ${live.total} saved   ${ms/1000}s   ${live.total*1000/ms} pkt/s   ${(live.volume-live.part*24-live.total*16)*1000/ms/1024} KiB/s   drops ${live.drops}"
                     dirty=true
                 }
                 if before!=b.visible.len() && (live.handle==0 || (!b.follow && before==0)) {bytes_for(mut p,b)}
@@ -111,10 +115,14 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         }
         if msg==258 && p.setup {
             if key==27 {p.setup=false;p.note="Offline    /    Setup cancelled"}
-            else if key==8 && !p.capture.is_empty() {p.capture=p.capture[0..p.capture.len()-1].clone()}
+            else if p.bad_bpf {
+                if key==8 {p.bad_bpf=false;p.note="Capture setup    /    ${p.adapter}"}
+            } else if key==8 && !p.capture.is_empty() {p.capture=p.capture[0..p.capture.len()-1].clone()}
             else if key>=32 && key<=126 && p.capture.len()<256 {
                 let ch=try {std.text.from_utf8_slice([key.to_u8()])?} catch {_=>{""}}
                 p.capture.push(ch)
+            } else if key>=32 || key==9 {
+                p.bad_bpf=true;p.capture="";p.note="Invalid BPF input: use at most 256 ASCII characters. Backspace to reset."
             }
             dirty=true;continue
         }
@@ -140,6 +148,8 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if live.handle==0 && (w<900 || h<540 || w>8192 || h>8192) {continue}
             if starting && timer==0 {p.note="Capture unavailable: timer failed";dirty=true;continue}
             if p.setup {
+                if p.bad_bpf {p.note="Start blocked: Backspace to reset invalid BPF input";dirty=true;continue}
+                if msg==256 && key==122 {p.segmented=!p.segmented;dirty=true;continue}
                 if click && y>=310 && y<=350 && x>=530 && x<=726 {p.setup=false;p.note="Offline";dirty=true;continue}
                 if !devices.is_empty() && (msg==256 && (key==37 || key==39) || click && y>=120 && y<156) {
                     adapter=if !selected_device {0} else {(adapter+if key==37 {devices.len()-1} else {1})%devices.len()}
@@ -154,7 +164,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             let prev=b.selected
             if msg==256 && key==119 || click && y<54 && x>=w-144 && live.handle!=0 {
                 if live.handle!=0 {
-                    shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.recording=false;p.guard=acquire(p.path);bytes_for(mut p,b);p.note="Stopped    ${b.rows.len()} saved    $batches batches    F9 to reopen"
+                    sample_drops(mut live);let closed=shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.recording=false;p.guard=acquire(p.path);bytes_for(mut p,b);p.note=if closed {"Stopped    ${live.total} saved    $batches batches    F9 to reopen    drops ${live.drops}"} else {"File close failed: verify last PCAP"}
                     if b.paused { let _ok=refilter(mut b,"");p.query="";bytes_for(mut p,b) }
                 }
                 dirty=true;continue
@@ -168,7 +178,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 if timer==0 {p.note="Capture unavailable: timer failed";dirty=true;continue}
                 if !prepared && !p.setup {
                     devices=discover()
-                    p.setup=true;adapter=0;selected_device=false
+                    p.bad_bpf=false;p.segmented=false;p.setup=true;adapter=0;selected_device=false
                     for i in 0..devices.len() {if devices[i].id=="\\Device\\NPF_Loopback" {adapter=i;selected_device=true}}
                     p.adapter=if devices.is_empty() {"No interfaces: install Npcap or check permissions"} else if !selected_device {"Select an interface with left / right"} else {devices[adapter].name.clone()}
                     p.note="Capture setup    /    ${p.adapter}";dirty=true;continue
@@ -177,11 +187,11 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                     if !selected_device || devices.is_empty() || p.capture.trim().is_empty() {p.note="Choose an interface and enter a BPF filter";dirty=true;continue}
                     let chosen=pick_file(hwnd,true)
                     if chosen.is_empty() {p.note="Save cancelled or unsupported file name";dirty=true;continue}
-                    live.path=chosen.clone();live.rule=p.capture.clone();live.device=devices[adapter].id.clone()
+                    live.segmented=p.segmented;live.path=chosen.clone();live.rule=p.capture.clone();live.device=devices[adapter].id.clone()
                 }
                 if Win.timer(hwnd,1,10,0)==0 {p.note="Cannot start capture timer";dirty=true;continue}
                 let error=begin(mut live)
-                if error!="" {shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.note=error.clone()} else {
+                if error!="" {sample_drops(mut live);let closed=shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.note=if closed {error.clone()} else {"File close failed: verify output"}} else {
                     unlock(mut p);batches=0;p.setup=false;p.tab=0;b=Book {follow:true};p.path=live.path.clone();p.saved=live.path.clone();p.recording=true;p.raw.clear();p.page=0;p.query="";p.applied="";p.field=4;p.note="F7 pause    F8 stop"
                 }
                 dirty=true;continue
@@ -248,10 +258,10 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         }
         let _dispatch=Win.dispatch(event)
     }
-    shutdown(mut live)
+    let ended=shutdown(mut live)
     unlock(mut p)
     let last=Win.send(view,0x172,0,0)
     if last!=0 {let _gone=Win.dispose(last)}
     let _close=Win.close(hwnd)
-    0
+    if ended {0} else {2}
 }

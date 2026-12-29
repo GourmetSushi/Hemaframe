@@ -11,6 +11,25 @@ Extract the ZIP and run Hemaframe.exe. The demo opens without network activity. 
 - F3 picks a baseline and shows frames belonging to new bidirectional IP/port/transport tuples. A changed ephemeral port counts as new. F4 opens a saved capture.
 - F5 opens setup. Choose an authorized interface with left/right, type a capture filter such as `udp port 53000`, press F5 and choose a **new** PCAP on a local fixed drive, outside redirected folders. This is BPF, not the display language. F7 pauses display only. The capture filter is visible in the window title during setup; do not put private data in it. F8 stops. F9 reopens the saved file. Local recording is non-promiscuous. Drivers can still deliver unrelated traffic if the filter is broad. Never share private captures.
 
+## Segmented recording (source builds after alpha.1)
+
+BPF is limited to 256 printable ASCII characters. Invalid input blocks Start until Backspace clears the error. In F5 setup, press **F11** before starting to opt into a 1 GiB session. The first file uses your chosen name. Later files append `.2.pcap`, `.3.pcap` and so on. Each holds up to 25,000 packets or 64 MiB. All segments stay on disk. A name collision stops capture instead of replacing the file. Keep space free for the entire session. This is not a deleting ring buffer.
+
+The view covers the current file only. Frame and stream numbers start over on rotation. TCP stream filters clear because those IDs become unrelated. Other applied display filters remain local to each part. Display pause does not pin an old file. F8 stops the session; F9 opens the last part, F4 opens earlier parts. Drop counts come from Npcap, not the number of packets excluded by BPF. A dash means unavailable.
+
+For a generated Windows loopback test run `python native/soak_test.py build/blood/Hemaframe.exe 610 5000 --guards --draft`. This sends numbered 128-byte payloads on one UDP tuple, checks every saved record, samples working set and private bytes roughly once per elapsed second, and compares minute two with the last minute (8 MiB median growth budget, at least 55 samples per window and 95% of requested rate). Run `6 5000 --collision` instead to verify a pre-existing second file survives. These commands require explicit loopback permission. Do not run them on an unauthorized system.
+
+### Sustained loopback results
+
+Each extracted Windows build ran for over ten minutes with a unique loopback filter. The runs partially overlapped; these are not independent capacity trials. Every numbered payload, port pair, IPv4 length, file boundary and final-part reopen passed. Final driver drops: zero in each run. The first development run (3,050,000 packets, 122 files) used packet-count sampling and was excluded from the elapsed-time memory comparison below.
+
+|Build|Seconds|Packets/s|Verified packets|PCAP files|Working set: minute 2 → last, peak (bytes)|Private: minute 2 → last, peak (bytes)|
+|---|---:|---:|---:|---:|---|---|
+|Before final close diagnostic|610.0133|4999.89|3,050,000|122|67141632 → 67313664, 67473408|23973888 → 23560192, 24174592|
+|Final capture change (`610 6000 --guards --draft`)|610.0005|5999.99|3,660,000|147|66682880 → 66551808, 66908160|23302144 → 22953984, 23416832|
+
+Peaks are sampled, not OS high-water marks. Minute values are medians. This tests a single synthetic UDP flow per instance, not a busy physical link, many TCP conversations or slow storage. The UI and writer still share a thread.
+
 ## Offline evidence
 
 Run `hemaframe-cli.exe --mcp demo.pcap` through an MCP stdio client. The operator chooses the file at process startup. `capture_summary`, `frame_evidence` and `filter_frames` return metadata, offsets and at most 64 frame numbers per query. No capture or file-opening tool is exposed. Only use a trusted client; metadata and responses to filter queries can reveal sensitive information. No Node runtime is required.
@@ -32,7 +51,7 @@ Ask for `filter_frames` with `tcp && (http || frame.number == 8)`. Expect frames
 
 ## Limits
 
-Session index: up to 250,000 decoded records in memory, not persisted. Live: 100,000 packets or 64 MiB. Capture polling, file I/O and drawing share a thread. The index grows by one row per saved record; filters run on metadata, without rereading previous packets. No guarantee of lossless sustained capture. PCAPNG clocks use each interface’s decimal/binary resolution and signed offset. Unrepresentable, pre-epoch or unsupported clocks show no time. Timestamps are displayed in UTC. Full Wireshark filter semantics and high-DPI behavior are not established. CLI protocol support is partial. NTP v3/v4 and uncompressed mDNS questions are heuristic labels. Comparison reports excluded records when it cannot form a TCP or UDP tuple.
+Session index: up to 250,000 decoded records in memory, not persisted. Default live mode: 100,000 packets or 64 MiB. Capture polling, file I/O and drawing share a thread. The index grows by one row per saved record; filters run on metadata, without rereading previous packets. No guarantee of lossless sustained capture. PCAPNG clocks use each interface’s decimal/binary resolution and signed offset. Unrepresentable, pre-epoch or unsupported clocks show no time. Timestamps are displayed in UTC. Full Wireshark filter semantics and high-DPI behavior are not established. CLI protocol support is partial. NTP v3/v4 and uncompressed mDNS questions are heuristic labels. Comparison reports excluded records when it cannot form a TCP or UDP tuple.
 
 ## Developer checks
 
