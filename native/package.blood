@@ -1,6 +1,6 @@
 Package {
  name: "frameindex"
- version: "0.5.0-alpha.9"
+ version: "0.5.0-alpha.10"
  entry: "frameindex.main"
  ffi: Ffi { symbols: ["MoveFileA", "GetCurrentProcessId", "SetFileInformationByHandle", "CreateCompressor", "CreateDecompressor", "CloseCompressor", "CloseDecompressor", "Compress", "Decompress", "memmove", "memcpy", "CryptProtectData", "CryptUnprotectData", "LocalFree", "BCryptOpenAlgorithmProvider", "BCryptCloseAlgorithmProvider", "BCryptCreateHash", "BCryptHashData", "BCryptFinishHash", "BCryptDestroyHash", "@indirect", "CloseHandle", "CreateCompatibleBitmap", "CreateCompatibleDC", "CreateFileA", "CreateFontA", "CreateSolidBrush", "CreateWindowExA", "DeleteDC", "DeleteObject", "DestroyWindow", "DispatchMessageA", "DrawTextA", "FillRect", "FreeLibrary", "GetClientRect", "GetDC", "GetDriveTypeA", "GetFileAttributesA", "GetMessageA", "GetModuleFileNameA", "GetOpenFileNameA", "GetProcAddress", "GetSaveFileNameA", "GetTickCount64", "GlobalAlloc", "GlobalFree", "IsWindow", "LoadLibraryExA", "MoveWindow", "ReleaseDC", "SelectObject", "SendMessageA", "SetBkMode", "SetProcessDPIAware", "SetTextColor", "SetTimer", "SetWindowTextA", "TranslateMessage", "WriteFile"] }
 }

@@ -20,7 +20,7 @@ if __name__ == '__main__':
         shutil.copyfile(origin/'package.blood',ROOT/'package.blood')
         # Compile the same bounded packet layer as the WebAssembly edition, without FFI.
         layer=(origin.parent/'main.blood').read_text(encoding='utf8').split('\n',1)[1].replace('@export("layer")','')
-        layer+='\n'+'\n'.join((origin.parent/'core'/f).read_text(encoding='utf8') for f in ['packet.blood','dns.blood','tls.blood','http2.blood','filters.blood','fields.blood','streams.blood','dissectors.blood'])
+        layer+='\n'+'\n'.join((origin.parent/'core'/f).read_text(encoding='utf8') for f in ['packet.blood','dns.blood','tls.blood','http2.blood','quic.blood','filters.blood','fields.blood','streams.blood','dissectors.blood'])
         (ROOT/'main.blood').write_text((origin/'main.blood').read_text(encoding='utf8')+'\n'+layer+'\n'+(origin/'analysis.blood').read_text(encoding='utf8')+'\n'+(origin/'entry.blood').read_text(encoding='utf8'),encoding='utf8')
         run(blood, 'check')
         run(blood, 'build', '--emit', 'ir', '-o', tmp / 'ir')

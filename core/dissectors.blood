@@ -68,6 +68,7 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
         if flows.ids.lookup(key) is .Some(id) { f.stream_id=id; f.stream="$id" }
     }
     f.summary="${f.end-body} data bytes"
+    if proto==17 && (f.sp==443 || f.dp==443) && quic_header(d,mut f) {return f}
     let dns_port=proto==17 && (f.sp==53 || f.dp==53)
     if !dns_port && proto==17 && (f.sp==123 || f.dp==123) && f.end-body>=48 {
         let version=d[body]/8%8
