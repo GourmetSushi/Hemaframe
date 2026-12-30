@@ -2,7 +2,7 @@ struct Panel {
     annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,
-    bad_bpf:bool=false, ring:bool=false, segmented:bool=false, guard:u64=0, saved:str="", setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
+    zoom:i32=0, percent:i32=100, bad_bpf:bool=false, ring:bool=false, segmented:bool=false, guard:u64=0, saved:str="", setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
     raw:std.bytes.Bytes, page:u64=0, tab:u64=0, count:u64=0
 }
 fn bytes_for(mut p:Panel,b:Book) needs {std.sys.Fs} {
@@ -115,7 +115,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     label(dc,bold,51,15,135,text,"HEMAFRAME")
     label(dc,bold,192,15,78,text,"Packets")
     label(dc,bold,296,15,86,muted,"Stream F2")
-    label(dc,bold,402,15,90,muted,"Compare F3")
+    label(dc,bold,395,15,if w<935 {72} else {90},muted,if w<935 {"Compare"} else {"Compare F3"})
     box(dc,190+p.tab.to_i32()*105,51,65,3,accent)
     label(dc,body,w-431,15,83,muted,if p.light {"Dark  F6"} else {"Light  F6"})
     label(dc,bold,w-327,15,78,text,"Demo")
@@ -245,5 +245,6 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,0,h-35,w,1,line)
     label(dc,bold,21,h-30,180,if p.recording {accent} else {cyan},if p.recording {"REC   ${b.visible.len()} / ${b.rows.len()}"} else {"${b.visible.len()} / ${b.rows.len()} packets"})
     label(dc,mono,217,h-30,380,muted,"TCP  ${b.tcp}     UDP  ${b.udp}     ${b.bytes} B")
+    label(dc,body,485,h-30,127,muted,if p.zoom==0 {"Auto ${p.percent}% F10"} else {"${p.percent}% F10"})
     label(dc,body,615,h-30,w-630,if p.note=="Invalid filter" {accent} else {muted},p.note)
 }

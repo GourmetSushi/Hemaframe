@@ -1,5 +1,7 @@
 # Hemaframe native Windows engineering build
 
+**Scale the workspace:** F10 cycles Auto → 125% → 150% → 200% → 100% → Auto. Auto uses system DPI at launch, not per-monitor DPI. The footer shows the actual scale. If the requested zoom would leave less than 900 × 540 logical pixels, enlarge the window or use a lower zoom. This setting lasts for this run.
+
 **Blank window in alpha.14 or .15?** Extract alpha.16 into a fresh directory. It prevents the parent window from painting its title over the packet view. No driver change is required.
 
 First-party application code in this target is Blood. The shell calls Windows directly, not WinForms or WebView2. Npcap is optional and not redistributed. The repository also retains the previous desktop, CLI compatibility path, web viewer and MCP implementation for regression comparison. The build harness and external tests are not Blood.

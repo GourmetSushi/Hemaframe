@@ -24,12 +24,25 @@ fn open_book(mut b:Book,mut p:Panel,path:str,cached:bool) needs {Driver,Win,std.
     if b.rows.len()>5 { b.selected=5 }
     bytes_for(mut p,b)
 }
-fn display(hwnd:u64,view:u64,w:i32,h:i32,b:Book,p:Panel) needs {Win} {
-    if w<=0 || h<=0 || w>8192 || h>8192 {return}
+// Keep the client bitmap physical. The UI and its hit targets share a logical grid.
+fn fitted_scale(mode:i32,dpi:i32,width:i32,height:i32) -> i32 {
+    let wanted=if mode==0 {(dpi*100+48)/96} else if mode==1 {125} else if mode==2 {150} else if mode==3 {200} else {100}
+    let cap=if width*540<height*900 {width*100/900} else {height*100/540}
+    if wanted<100 || cap<100 {100} else if wanted>cap {cap} else {wanted}
+}
+fn display(hwnd:u64,view:u64,w:i32,h:i32,pw:i32,ph:i32,b:Book,p:Panel) needs {Win} {
+    if w<=0 || h<=0 || pw>8192 || ph>8192 {return}
     let screen=Win.dc(hwnd)
     let dc=Win.buffer(screen)
-    let bmp=Win.bitmap(screen,w,h)
+    let bmp=Win.bitmap(screen,pw,ph)
     let old=Win.select(dc,bmp)
+    if p.percent!=100 {
+        if Win.map_mode(dc,8)==0 || Win.window_ext(dc,w,h,0)==0 || Win.viewport_ext(dc,pw,ph,0)==0 {
+            let _back=Win.select(dc,old);let _del=Win.dispose(bmp);let _free=Win.free(dc);let _rel=Win.release(hwnd,screen)
+            let _title=Win.title(hwnd,z("Scale unavailable: F10 for 100%, F8 stops recording"))
+            return
+        }
+    }
     let body=Win.font(-15,0,0,0,400,0,0,0,1,0,0,5,0,c"Segoe UI")
     let bold=Win.font(-15,0,0,0,600,0,0,0,1,0,0,5,0,c"Segoe UI Semibold")
     let mono=Win.font(-15,0,0,0,400,0,0,0,1,0,0,5,0,c"Consolas")
@@ -44,7 +57,7 @@ fn display(hwnd:u64,view:u64,w:i32,h:i32,b:Book,p:Panel) needs {Win} {
     let _a=Win.dispose(body);let _b=Win.dispose(bold);let _c=Win.dispose(mono)
     let _free=Win.free(dc)
     let _rel=Win.release(hwnd,screen)
-    let _move=Win.resize(view,0,0,w,h,0)
+    let _move=Win.resize(view,0,0,pw,ph,0)
     let previous=Win.send(view,0x172,0,bmp)
     if previous!=0 {let _gone=Win.dispose(previous)}
     let _title=Win.title(hwnd,z(if p.setup && p.bad_bpf {p.note.clone()} else if p.setup && p.ring {"Hemaframe    /    Ring 3    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.setup && p.segmented {"Hemaframe    /    Segmented    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.setup && p.capture!="" {"Hemaframe    /    Capture setup    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.recording {"Hemaframe    /    ${b.visible.len()} shown    /    RECORDING    ${p.note}"} else {"Hemaframe    /    ${b.visible.len()} shown    /    ${p.note}"}))
@@ -69,26 +82,35 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let event=Event {}
     let w:i32=0
     let h:i32=0
+    let pw:i32=0;let ph:i32=0
     let last_draw:u64=0
     let batches:u64=0
     let dirty=true
     while Win.exists(hwnd)!=0 {
         let rect=Rect {}
         let _rect=Win.size(hwnd,mut rect)
-        if w!=rect.right || h!=rect.bottom {w=rect.right;h=rect.bottom;dirty=true}
+        let scale=fitted_scale(p.zoom,Win.dpi(hwnd).to_i32(),rect.right,rect.bottom)
+        if pw!=rect.right || ph!=rect.bottom || scale!=p.percent {
+            pw=rect.right;ph=rect.bottom;p.percent=scale
+            w=pw*100/scale;h=ph*100/scale;dirty=true
+        }
         let slots=if h>=540 {((h-439)/28).to_u64()} else {1}
         if dirty {
             if live.handle!=0 && b.follow {bytes_for(mut p,b)}
             last_draw=Win.ticks()
             if b.selected<b.first { b.first=b.selected }
             if b.selected>=b.first+slots { b.first=b.selected-slots+1 }
-            display(hwnd,view,w,h,b,p)
+            display(hwnd,view,w,h,pw,ph,b,p)
             dirty=false
         }
         if Win.get(mut event,0,0,0)<=0 {break}
         let msg=event.msg
         let key=event.key
         if msg==16 {break}
+        if (msg==256 || msg==260) && key==121 {
+            if event.data/1073741824%2==0 {p.zoom=(p.zoom+1)%5;dirty=true}
+            continue
+        }
         if msg==275 && event.hwnd==hwnd && key==timer {
             if live.handle!=0 {
                 batches+=1
@@ -206,11 +228,12 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             continue
         }
         if msg==256 || msg==522 || msg==513 {
-            let x=(event.data%65536).to_i32()
-            let y=(event.data/65536%65536).to_i32()
+            let x=if pw>0 {(event.data%65536).to_i32()*w/pw} else {0}
+            let y=if ph>0 {(event.data/65536%65536).to_i32()*h/ph} else {0}
             let click=msg==513
             let starting=msg==256 && key==116 || click && y<54 && x>=w-144
-            if live.handle==0 && (w<900 || h<540 || w>8192 || h>8192) {continue}
+            if click && (pw<=0 || ph<=0) {continue}
+            if live.handle==0 && (w<900 || h<540 || pw>8192 || ph>8192) {continue}
             if starting && timer==0 {p.note="Capture unavailable: timer failed";dirty=true;continue}
             if p.setup {
                 if p.bad_bpf {p.note="Start blocked: Backspace to reset invalid BPF input";dirty=true;continue}

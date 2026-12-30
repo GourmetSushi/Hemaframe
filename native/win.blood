@@ -8,6 +8,10 @@
 }
 @repr(C) struct HfiBlob { size:u32=0, padding:u32=0, address:u64=0 }
 extern service Win {
+ fn dpi(hwnd:u64) -> u32 = "GetDpiForWindow";
+ fn map_mode(dc:u64,mode:i32) -> i32 = "SetMapMode";
+ fn window_ext(dc:u64,x:i32,y:i32,old:u64) -> i32 = "SetWindowExtEx";
+ fn viewport_ext(dc:u64,x:i32,y:i32,old:u64) -> i32 = "SetViewportExtEx";
  fn publish_index(@ptr src:[u8],@ptr dst:[u8]) -> i32 = "MoveFileA";
  fn pid() -> u32 = "GetCurrentProcessId";
  fn discard_temp(file:u64,kind:u32,@ptr info:[u8],size:u32) -> i32 = "SetFileInformationByHandle";
