@@ -5,6 +5,7 @@ fn u32at(d:[u8],i:u64,le:bool) -> u64 {
     if le { u16(d,i,le)+65536*u16(d,i+2,le) } else { u16(d,i,le)*65536+u16(d,i+2,le) }
 }
 struct Frame {
+    h2_len:u64=0,h2_flags:u64=0,
     record_type:u64=0,record_version:u64=0,record_size:u64=0,hello:u64=0,legacy:u64=0,sid_len:u64=0,
     dns_id:u64=0,dns_flags:u64=0,dns_type:u64=0,dns_an:u64=0,dns_ns:u64=0,dns_ar:u64=0,
     net_at:u64=0, trans_at:u64=0, label:str="RAW", network:str="", transport:str="", src:str="", dst:str="", sp:u64=0, dp:u64=0,

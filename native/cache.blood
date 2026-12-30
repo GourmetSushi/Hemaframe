@@ -1,4 +1,4 @@
-// HFI4: explicit Windows user-bound sidecars, never consulted by MCP or ordinary open.
+// HFI5: explicit Windows user-bound sidecars, never consulted by MCP or ordinary open.
 // Windows XPRESS Huffman buffer mode. Unpack only after user-scope DPAPI succeeds.
 fn hfi_pack(data:[u8],encode:bool) -> Vec<u8> needs {Win} {
     let ctx:u64=0
@@ -93,7 +93,7 @@ fn envelope_sum(data:[u8],mut digest:Vec<u8>) -> bool needs {Win} {
 }
 fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} {
     let data=Vec.new<u8>()
-    hfi_num(mut data,0x34494648)
+    hfi_num(mut data,0x35494648)
     for byte in digest {data.push(byte)}
     hfi_num(mut data,b.rows.len())
     for row in b.rows {
@@ -105,6 +105,9 @@ fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} 
         for s in [row.stamp.clone(),row.f.label.clone(),row.f.network.clone(),row.f.transport.clone(),row.f.src.clone(),row.f.dst.clone(),row.f.stream.clone(),row.f.summary.clone()] {
             if s.len()>255 {return false}
             hfi_str(mut data,s)
+        }
+        if row.f.label=="HTTP2" {
+            data.push((row.f.h2_len%256).to_u8());data.push((row.f.h2_len/256).to_u8());data.push(row.f.h2_flags.to_u8())
         }
         if row.f.label=="TLS" {
             for n in [row.f.record_type,row.f.record_version,row.f.record_size,row.f.hello,row.f.legacy,row.f.sid_len] {
@@ -132,7 +135,7 @@ fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} 
     Win.publish_index(z(temp),z(path))!=0
 }
 fn restore_rows(mut b:Book,data:[u8],digest:[u8],size:u64) -> bool {
-    if data.len()<40 || u32at(data,0,true)!=0x34494648 {return false}
+    if data.len()<40 || u32at(data,0,true)!=0x35494648 {return false}
     for i in 0..32 {if data[i+4]!=digest[i] {return false}}
     let count=u32at(data,36,true)
     if count>250000 {return false}
@@ -158,6 +161,12 @@ fn restore_rows(mut b:Book,data:[u8],digest:[u8],size:u64) -> bool {
             let s=try {std.text.from_utf8_slice(data[at+1..end])?} catch {_=>{return false}}
             if k==0 {stamp=s.clone()} else if k==1 {f.label=s.clone()} else if k==2 {f.network=s.clone()} else if k==3 {f.transport=s.clone()} else if k==4 {f.src=s.clone()} else if k==5 {f.dst=s.clone()} else if k==6 {f.stream=s.clone()} else {f.summary=s.clone()}
             at=end
+        }
+        if f.label=="HTTP2" {
+            if data.len()-at<3 || f.transport!="TCP" {return false}
+            f.h2_len=u16(data,at,true);f.h2_flags=data[at+2].to_u64()
+            if !initial_settings(f.h2_len,f.h2_flags) || f.body+33+f.h2_len>f.end {return false}
+            at+=3
         }
         if f.label=="TLS" {
             if data.len()-at<12 || f.transport!="TCP" {return false}

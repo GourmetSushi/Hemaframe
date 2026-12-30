@@ -86,6 +86,7 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
             return f
         }
     }
+    if proto==6 && http2_preface(d,mut f) {return f}
     let app=layer(d,link,5)
     if app==1 {
         f.label="TLS";f.record_type=d[body].to_u64();f.record_version=be(d,body+1);f.record_size=be(d,body+3)

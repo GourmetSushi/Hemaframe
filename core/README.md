@@ -2,7 +2,7 @@
 
 `python core/test.py` builds and runs an independent Blood consumer with no service providers, desktop, Npcap, file reader or MCP. Blood 0.0.25 builds a single compilation unit here; the files are source libraries, not separately published packages.
 
-- Include `packet.blood` for `Frame` and endian readers. Include `tls.blood` and `dns.blood` with the root layer helpers for numeric DNS metadata. Add `filters.blood` for `parse_filter` and `accepts`. Compile into a fresh vector, discard on failure, and only evaluate successful parses. Add `fields.blood` to export the approved metadata keys.
+- Include `packet.blood` for `Frame` and endian readers. Include `http2.blood`, `tls.blood` and `dns.blood` with the root layer helpers for numeric DNS metadata. Add `filters.blood` for `parse_filter` and `accepts`. Compile into a fresh vector, discard on failure, and only evaluate successful parses. Add `fields.blood` to export the approved metadata keys.
 - For dissection include the root `main.blood` packet layer without the namespace and WebAssembly export annotation, plus `dissectors.blood`. Supply a `Tracker` per capture, pass a borrowed packet and link type to `analyze`, and keep the returned owned `Frame`. The consumer smoke test covers the full packet and every truncation. These functions require no network or filesystem capabilities.
 - Capture remains a platform adapter in `native/driver.blood`, not part of this pure consumer. It currently shares the Win32 service with the shell and session index. Do not link it to get offline filters.
 

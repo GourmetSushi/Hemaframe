@@ -1,0 +1,37 @@
+// RFC 9113 §§3.4, 4.1 and 6.5. Cleartext prior knowledge only.
+fn initial_settings(size:u64,flags:u64) -> bool {
+    size<=16384 && size%6==0 && flags<=255 && flags%2==0
+}
+fn http2_preface(d:[u8],mut f:Frame) -> bool {
+    let a=f.body
+    if f.end>d.len() || a>f.end || f.end-a<33 {return false}
+    if !matches(d,a,f.end,"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n") {return false}
+    let size=d[a+24].to_u64()*65536+be(d,a+25)
+    let flags=d[a+28].to_u64()
+    if !initial_settings(size,flags) || d[a+27]!=4 || size>f.end-a-33 {return false}
+    if u32at(d,a+29,false)%2147483648!=0 {return false}
+    let at=a+33
+    while at<a+33+size {
+        let code=be(d,at)
+        let value=u32at(d,at+2,false)
+        if code==2 && value>1 {return false}
+        if code==4 && value>2147483647 {return false}
+        if code==5 && (value<16384 || value>16777215) {return false}
+        at+=6
+    }
+    f.label="HTTP2";f.h2_len=size;f.h2_flags=flags
+    f.summary="Client preface, SETTINGS: ${size/6} entries, $size bytes"
+    true
+}
+fn h2_limit(k:str) -> u64 {
+    if k=="http2.flags" || k=="http2.type" {return 255}
+    if k=="http2.length" {return 16777215}
+    if k=="http2.streamid" {return 2147483647}
+    0
+}
+fn h2_value(k:str,f:Frame) -> u64 {
+    if k=="http2.flags" {return f.h2_flags}
+    if k=="http2.type" {return 4}
+    if k=="http2.length" {return f.h2_len}
+    0
+}

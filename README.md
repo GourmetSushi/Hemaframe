@@ -2,9 +2,9 @@
 
 Find the conversation that changed, then check the bytes that prove it. Hemaframe is a local packet analyzer for Windows. Its native desktop, capture pipeline, CLI, comparison engine and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
 
-**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.7/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.7/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.7) · [Build and tests](native/README.md)
+**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.8/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.8/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.8) · [Build and tests](native/README.md)
 
-**0.5.0-alpha.7 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
+**0.5.0-alpha.8 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
 
 ![Frame 6 in the native desktop: destination port 80 selected alongside bytes 00 50](native/workspace.png)
 
@@ -18,7 +18,9 @@ Find the conversation that changed, then check the bytes that prove it. Hemafram
 
 Press **F1** offline after filtering or comparing. Switch between conversations, IP endpoints, protocol layers and traffic per second. Enter jumps to the first supporting frame. [Statistics semantics and limits](native/README.md#statistics).
 
-Source builds also recognize complete TLS ClientHello and ServerHello envelopes. Use `tls.handshake.type == 1` to isolate client greetings without exporting names or random bytes.
+Source builds recognize the cleartext HTTP/2 client preface and initial SETTINGS in one TCP payload. Filter `http2.length > 0` to find initial frames carrying parameters.
+
+Alpha.8 recognizes complete TLS ClientHello and ServerHello envelopes. Use `tls.handshake.type == 1` to isolate client greetings without exporting names or random bytes.
 
 Alpha.7 adds numeric UDP DNS fields. Try `dns.flags.response == 1 && dns.count.answers == 0` on the demo. A zero answer count does not by itself prove a failed lookup.
 

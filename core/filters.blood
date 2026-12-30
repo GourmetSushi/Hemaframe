@@ -67,8 +67,8 @@ fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
     }
     let term=Term {name:name.clone(),value:value.clone(),op:op.clone()}
     let mask=flag_mask(name)
-    if name=="tcp.port" || name=="udp.port" || name=="tcp.srcport" || name=="tcp.dstport" || name=="udp.srcport" || name=="udp.dstport" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" || tls_limit(name)!=0 || dns_limit(name)!=0 || mask!=0 {
-        let max:u64=if tls_limit(name)!=0 {tls_limit(name)} else if dns_limit(name)!=0 {dns_limit(name)} else if mask!=0 {1} else if name.ends_with("port") {65535} else {4294967295}
+    if name=="tcp.port" || name=="udp.port" || name=="tcp.srcport" || name=="tcp.dstport" || name=="udp.srcport" || name=="udp.dstport" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" || h2_limit(name)!=0 || tls_limit(name)!=0 || dns_limit(name)!=0 || mask!=0 {
+        let max:u64=if h2_limit(name)!=0 {h2_limit(name)} else if tls_limit(name)!=0 {tls_limit(name)} else if dns_limit(name)!=0 {dns_limit(name)} else if mask!=0 {1} else if name.ends_with("port") {65535} else {4294967295}
         if op==" in " {
             if !value.starts_with("{") || !value.ends_with("}") {return false}
             let body=value[1..value.len()-1].clone()
@@ -101,7 +101,7 @@ fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
         }
     } else {
         if op!="" { return false }
-        if name!="dns" && name!="tcp" && name!="udp" && name!="http" && name!="tls" && name!="dhcp" && name!="arp" && name!="ip" && name!="ipv6" && name!="icmp" && name!="icmpv6" && name!="tcp.flags.syn" && name!="tcp.flags.reset" && name!="ntp" && name!="mdns" { return false }
+        if name!="dns" && name!="tcp" && name!="udp" && name!="http2" && name!="http" && name!="tls" && name!="dhcp" && name!="arp" && name!="ip" && name!="ipv6" && name!="icmp" && name!="icmpv6" && name!="tcp.flags.syn" && name!="tcp.flags.reset" && name!="ntp" && name!="mdns" { return false }
     }
     if terms.len()>=128 {return false}
     terms.push(move term)
@@ -171,6 +171,7 @@ fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
             }
             else if k=="tcp.stream" { f.transport=="TCP" && cmp_num(f.stream_id,testpart) }
             else if k=="frame.number" { cmp_num(id,testpart) }
+            else if k.starts_with("http2.") {f.label=="HTTP2" && cmp_num(h2_value(k,f),testpart)}
             else if k.starts_with("tls.") {let n=tls_value(k,f);n<=65535 && cmp_num(n,testpart)}
             else if k.starts_with("dns.") {let n=dns_number(k,f);n<=65535 && cmp_num(n,testpart)}
             else if k=="frame.cap_len" { cmp_num(size,testpart) }
@@ -182,7 +183,7 @@ fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
             }
             else if k=="ntp" { f.label=="NTP" }
             else if k=="mdns" { f.label=="mDNS" }
-            else { (k=="dns" && f.label=="DNS") || (k=="dhcp" && f.label=="DHCP") || (k=="http" && f.label=="HTTP") || (k=="tls" && f.label=="TLS") || (k=="arp" && f.label=="ARP") || (k=="icmp" && f.label=="ICMP") || (k=="icmpv6" && f.label=="ICMPv6") }
+            else { (k=="dns" && f.label=="DNS") || (k=="dhcp" && f.label=="DHCP") || (k=="http2" && f.label=="HTTP2") || (k=="http" && f.label=="HTTP") || (k=="tls" && f.label=="TLS") || (k=="arp" && f.label=="ARP") || (k=="icmp" && f.label=="ICMP") || (k=="icmpv6" && f.label=="ICMPv6") }
         stack[top]=yes
         top+=1
     }

@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory(dir=out) as d:
  tmp=Path(d);pkg=tmp/'pkg';pkg.mkdir()
  shutil.copyfile(src/'package.blood',pkg/'package.blood')
  chunks=[(root/'indexer/main.blood').read_text(encoding='utf8'),(root/'main.blood').read_text(encoding='utf8').split('\n',1)[1].replace('@export("layer")',''),(root/'indexer/analysis.blood').read_text(encoding='utf8')]
- chunks.extend((root/'core'/f).read_text(encoding='utf8') for f in ['packet.blood','dns.blood','tls.blood','filters.blood','fields.blood','streams.blood','dissectors.blood','statistics.blood'])
+ chunks.extend((root/'core'/f).read_text(encoding='utf8') for f in ['packet.blood','dns.blood','tls.blood','http2.blood','filters.blood','fields.blood','streams.blood','dissectors.blood','statistics.blood'])
  chunks.extend(p.read_text(encoding='utf8') for p in sorted(src.glob('*.blood')) if p.name!='package.blood')
  (pkg/'main.blood').write_text('\n'.join(chunks),encoding='utf8')
  def run(*a):

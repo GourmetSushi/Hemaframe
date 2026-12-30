@@ -55,10 +55,12 @@ jobs:
           Expand-Archive build/Hemaframe-native-windows-x64.zip blood-native
           $env:TMPDIR = $env:RUNNER_TEMP
           Copy-Item blood-native/demo.pcap indexer/build/demo.pcap -Force
-          foreach ($test in @('core/tls_test.py','core/dns_test.py','core/tcp_test.py','core/filter_test.py','core/fields_test.py')) {
+          foreach ($test in @('core/http2_test.py','core/tls_test.py','core/dns_test.py','core/tcp_test.py','core/filter_test.py','core/fields_test.py')) {
             python $test indexer/build/app.exe
             if ($LASTEXITCODE -ne 0) { throw "Failed standalone $test" }
           }
+          python core/http2_test.py blood-native/hemaframe-cli.exe --cache
+          if ($LASTEXITCODE -ne 0) { throw 'Failed cached HTTP/2 metadata' }
           python core/tls_test.py blood-native/hemaframe-cli.exe --cache
           if ($LASTEXITCODE -ne 0) { throw 'Failed cached TLS metadata' }
           foreach ($test in @('core/dns_test.py','core/tcp_test.py','core/filter_test.py','core/fields_test.py','native/stats_test.py','native/cache_test.py','native/core_test.py','native/regression.py','indexer/test.py')) {
