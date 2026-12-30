@@ -171,9 +171,17 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         let titles2=["Frame ${id+1}    /    ${row.size} bytes","${f.network}     ${f.src}   >   ${f.dst}","${f.transport}     ${f.sp}   >   ${f.dp}","Source port                   ${f.sp}","Destination port           ${f.dp}","${f.label}    ${f.summary}"]
         let starts=[0u64,f.net_at,f.trans_at,f.trans_at,f.trans_at+2,f.body]
         let ends=[row.size,f.trans_at,f.body,f.trans_at+2,f.trans_at+4,f.end]
-        let field=if p.field<6 && f.transport!="" {p.field} else {0}
+        let arp=f.label=="ARP"
+        if arp {
+            let n=f.net_at
+            titles2[1]="ARP    Ethernet / IPv4";titles2[2]="Opcode ${f.arp_op}    ${f.summary}"
+            titles2[3]="Sender IPv4    ${f.src}";titles2[4]="Target IPv4    ${f.dst}";titles2[5]="ARP message    28 bytes"
+            starts[1]=n;ends[1]=n+6;starts[2]=n+6;ends[2]=n+8
+            starts[3]=n+14;ends[3]=n+18;starts[4]=n+24;ends[4]=n+28;starts[5]=n
+        }
+        let field=if p.field<6 && (arp || f.transport!="") {p.field} else {0}
         for j in 0..6 {
-            if j>0 && f.network=="" || j>1 && f.transport=="" {break}
+            if !arp && (j>0 && f.network=="" || j>1 && f.transport=="") {break}
             let yy=y+j.to_i32()*30
             if field==j {box(dc,12,yy-2,split-24,28,selected)}
             let x=if j==3 || j==4 {51} else {24}

@@ -16,10 +16,10 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
     let n=layer(d,link,0).to_u64()
     if n>=d.len() { return f }
     if link==1 && be(d,n-2)==2054 && n+28<=d.len() && be(d,n)==1 && be(d,n+2)==2048 && d[n+4]==6 && d[n+5]==4 {
-        f.label="ARP"
+        f.label="ARP";f.arp_op=be(d,n+6);f.net_at=n;f.end=n+28
         f.src=address(d,n+14,true)
         f.dst=address(d,n+24,true)
-        f.summary="Operation ${be(d,n+6)}"
+        f.summary=if f.arp_op==1 {"Request: who has ${f.dst}?"} else if f.arp_op==2 {"Reply from ${f.src}"} else {"Operation ${f.arp_op}"}
         return f
     }
     let t=layer(d,link,1).to_u64()

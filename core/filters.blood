@@ -67,8 +67,8 @@ fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
     }
     let term=Term {name:name.clone(),value:value.clone(),op:op.clone()}
     let mask=flag_mask(name)
-    if name=="tcp.port" || name=="udp.port" || name=="tcp.srcport" || name=="tcp.dstport" || name=="udp.srcport" || name=="udp.dstport" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" || dhcp_limit(name)!=0 || quic_limit(name)!=0 || h2_limit(name)!=0 || tls_limit(name)!=0 || dns_limit(name)!=0 || mask!=0 {
-        let max:u64=if dhcp_limit(name)!=0 {dhcp_limit(name)} else if quic_limit(name)!=0 {quic_limit(name)} else if h2_limit(name)!=0 {h2_limit(name)} else if tls_limit(name)!=0 {tls_limit(name)} else if dns_limit(name)!=0 {dns_limit(name)} else if mask!=0 {1} else if name.ends_with("port") {65535} else {4294967295}
+    if name=="tcp.port" || name=="udp.port" || name=="tcp.srcport" || name=="tcp.dstport" || name=="udp.srcport" || name=="udp.dstport" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" || arp_limit(name)!=0 || dhcp_limit(name)!=0 || quic_limit(name)!=0 || h2_limit(name)!=0 || tls_limit(name)!=0 || dns_limit(name)!=0 || mask!=0 {
+        let max:u64=if arp_limit(name)!=0 {arp_limit(name)} else if dhcp_limit(name)!=0 {dhcp_limit(name)} else if quic_limit(name)!=0 {quic_limit(name)} else if h2_limit(name)!=0 {h2_limit(name)} else if tls_limit(name)!=0 {tls_limit(name)} else if dns_limit(name)!=0 {dns_limit(name)} else if mask!=0 {1} else if name.ends_with("port") {65535} else {4294967295}
         if op==" in " {
             if !value.starts_with("{") || !value.ends_with("}") {return false}
             let body=value[1..value.len()-1].clone()
@@ -86,7 +86,7 @@ fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
             term.n=decimal(value)
             if term.n>max {return false}
         }
-    } else if name=="ip.addr" || name=="ip.src" || name=="ip.dst" {
+    } else if arp_address(name) || name=="ip.addr" || name=="ip.src" || name=="ip.dst" {
         if op!="" {
             if op!="==" && op!="!=" && op!="===" && op!="!==" {return false}
             let parts=value.split("/")
@@ -171,6 +171,10 @@ fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
             }
             else if k=="tcp.stream" { f.transport=="TCP" && cmp_num(f.stream_id,testpart) }
             else if k=="frame.number" { cmp_num(id,testpart) }
+            else if arp_address(k) {
+                f.label=="ARP" && (testpart.op=="" || (if k=="arp.src.proto_ipv4" {ip_match(f.src,testpart)} else {ip_match(f.dst,testpart)}))
+            }
+            else if k.starts_with("arp.") {f.label=="ARP" && cmp_num(arp_value(k,f),testpart)}
             else if k.starts_with("dhcp.") {f.label=="DHCP" && cmp_num(dhcp_value(k,f),testpart)}
             else if k.starts_with("quic.") {f.label=="QUIC" && cmp_num(quic_value(k,f),testpart)}
             else if k.starts_with("http2.") {f.label=="HTTP2" && cmp_num(h2_value(k,f),testpart)}

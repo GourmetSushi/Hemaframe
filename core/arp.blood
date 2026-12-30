@@ -1,0 +1,30 @@
+// RFC 826. Ethernet hardware and IPv4 protocol addresses only.
+fn arp_address(k:str) -> bool {k=="arp.src.proto_ipv4" || k=="arp.dst.proto_ipv4"}
+fn arp_limit(k:str) -> u64 {
+    if k=="arp.hw.size" || k=="arp.proto.size" {return 255}
+    if k=="arp.hw.type" || k=="arp.proto.type" || k=="arp.opcode" {return 65535}
+    0
+}
+fn arp_value(k:str,f:Frame) -> u64 {
+    if k=="arp.hw.type" {return 1}
+    if k=="arp.proto.type" {return 2048}
+    if k=="arp.hw.size" {return 6}
+    if k=="arp.proto.size" {return 4}
+    f.arp_op
+}
+fn arp_text(k:str,f:Frame) -> str {
+    if f.label!="ARP" {return ""}
+    if k=="arp.src.proto_ipv4" {return f.src.clone()}
+    if k=="arp.dst.proto_ipv4" {return f.dst.clone()}
+    if k=="arp.proto.type" {return "0x0800"}
+    "${arp_value(k,f)}"
+}
+fn arp_field(f:Frame,at:u64) -> u64 {
+    if at<f.net_at || at>=f.end {return 0}
+    let n=at-f.net_at
+    if n<6 {return 1}
+    if n<8 {return 2}
+    if n>=14 && n<18 {return 3}
+    if n>=24 {return 4}
+    5
+}
