@@ -1,5 +1,7 @@
 # Regression notes
 
+- Check both manual and limit stops. The 1 GiB stop used the generic error status and lost the latest ring slot and retained count. Large loopback records also overflowed the default Npcap buffer (267 drops at a target of 4096/s, 475 at 2048/s); ring mode now requests 16 MiB before recording. Test with `native/soak_test.py EXE 32 4096 --ring --limit`.
+
 - A 40 ms UI timer let the capture queue overflow in a short loopback burst. Poll independently of repaint frequency. Check ordered payloads as well as driver drops (`native/soak_test.py`).
 - Truncating a long BPF expression can leave a valid but broader filter. Reject the entire edit and block Start until reset. Keep `--guards` in the live test.
 - Windows DPAPI accepted an extra byte after a valid protected blob. Check the complete stored envelope before decoding and reject every extra decoded byte. `native/cache_test.py` tests appended, truncated and altered sidecars. The outer checksum detects corruption, not forgery.

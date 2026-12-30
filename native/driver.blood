@@ -1,5 +1,7 @@
 @repr(C) struct Bpf { n:u32=0, ins:u64=0 }
 extern service Driver {
+    fn rewind_slot(fd:u64,distance:u64,out:u64,origin:u32) -> i32 = "SetFilePointerEx";
+    fn trim_slot(fd:u64) -> i32 = "SetEndOfFile";
     fn drive(@ptr path:[u8]) -> u32 = "GetDriveTypeA";
     fn attrs(@ptr path:[u8]) -> u32 = "GetFileAttributesA";
     @indirect fn find(fp:u64,mut head:u64,@ptr mut err:[u8]) -> i32;
@@ -9,6 +11,7 @@ extern service Driver {
     @indirect fn compile(fp:u64,p:u64,mut program:Bpf,@ptr expr:[u8],optimize:i32,mask:u32) -> i32;
     @indirect fn install(fp:u64,p:u64,mut program:Bpf) -> i32;
     @indirect fn release(fp:u64,mut program:Bpf);
+    @indirect fn buffer_size(fp:u64,p:u64,size:i32) -> i32;
     @indirect fn mode(fp:u64,p:u64,nonblock:i32,@ptr mut err:[u8]) -> i32;
     @indirect fn link(fp:u64,p:u64) -> i32;
     @indirect fn next(fp:u64,p:u64,mut head:u64,mut data:u64) -> i32;
@@ -34,6 +37,7 @@ fn driver_check() -> u8 needs {Driver,std.sys.Stdio} {
 struct Live {
     lib:u64=0, handle:u64=0, file:u64=0, close:u64=0, next:u64=0, stats:u64=0, started:u64=0,
     path:str="", rule:str="", pos:u64=24, link:u32=0, device:str="\\Device\\NPF_Loopback",
+    ring:bool=false, oldest:u64=0, previous:u64=0, old_count:u64=0, prev_count:u64=0, active_count:u64=0,
     segmented:bool=false, part:u64=1, total:u64=0, volume:u64=0, current:str="",
     flows:Tracker, drops:str="-", refresh:u64=0
 }
@@ -45,6 +49,8 @@ fn shutdown(mut s:Live) -> bool needs {Driver} {
     let ok:i32=1
     if s.handle!=0 { Driver.close(s.close,s.handle); s.handle=0 }
     if s.file!=0 { ok=Driver.finish(s.file); s.file=0 }
+    if s.oldest!=0 {if Driver.finish(s.oldest)==0 {ok=0};s.oldest=0}
+    if s.previous!=0 {if Driver.finish(s.previous)==0 {ok=0};s.previous=0}
     if s.lib!=0 { let _ok=Driver.unload(s.lib); s.lib=0 }
     ok!=0
 }
@@ -92,11 +98,18 @@ fn sample_drops(mut s:Live) needs {Driver} {
 }
 fn start_part(mut s:Live,path:str) -> str needs {Driver} {
     if !local_output(path) {return "Invalid segment path"}
-    let fd=Driver.create(z(path),0x40000000,1,0,1,128,0)
+    // Only recycle a handle kept open since CREATE_NEW in this session. Never reopen by name.
+    let reuse=s.ring && s.oldest!=0
+    let fd=if reuse {s.oldest} else {Driver.create(z(path),0x40000000,1,0,1,128,0)}
     if fd==0xffffffffffffffff || fd==0 {return "Choose a new writable .pcap file"}
     let header=[212u8,195,178,161,2,0,4,0,0,0,0,0,0,0,0,0,255,255,0,0,s.link.to_u8(),0,0,0]
-    if !write_bytes(fd,header) {let _failed=Driver.finish(fd);return "Cannot write PCAP header"}
-    if s.file!=0 && Driver.finish(s.file)==0 {
+    if reuse {
+        if Driver.rewind_slot(fd,24,0,0)==0 || Driver.trim_slot(fd)==0 {return "Ring reset failed; verify slots"}
+    } else if !write_bytes(fd,header) {let _failed=Driver.finish(fd);return "Cannot write PCAP header"}
+    if s.ring {
+        s.oldest=s.previous;s.previous=s.file
+        s.old_count=s.prev_count;s.prev_count=s.active_count;s.active_count=0
+    } else if s.file!=0 && Driver.finish(s.file)==0 {
         let _unused=Driver.finish(fd)
         return "Previous file close failed; verify both parts"
     }
@@ -128,6 +141,11 @@ fn begin(mut s:Live) -> str needs {Driver,Win} {
     s.handle=Driver.open(open,z(s.device),65535,0,30,mut err)
     let p=s.handle
     if p==0 { return "Npcap: check adapter or permissions" }
+    // Npcap defaults to 1 MiB. Reserve burst headroom before any session packets.
+    if s.ring {
+        let resize=Driver.symbol(lib,c"pcap_setbuff")
+        if resize==0 || Driver.buffer_size(resize,p,16777216)!=0 {return "Ring: cannot reserve 16 MiB Npcap buffer"}
+    }
     let code=Bpf {}
     if Driver.compile(compile,p,mut code,z(s.rule),1,0xffffffff)!=0 {return "Invalid BPF"}
     let installed=Driver.install(set,p,mut code)
@@ -136,7 +154,7 @@ fn begin(mut s:Live) -> str needs {Driver,Win} {
     let kind=Driver.link(link,p)
     if kind!=0 && kind!=1 {return "Ethernet or loopback required"}
     s.link=kind.to_u32()
-    s.total=0;s.part=1;s.volume=24
+    s.old_count=0;s.prev_count=0;s.active_count=0;s.total=0;s.part=1;s.volume=24
     let first=s.path.clone()
     let result=start_part(mut s,first)
     if result!="" {return result}
@@ -164,7 +182,8 @@ fn pump(mut s:Live,mut b:Book) -> str needs {Driver,Win,std.Unsafe} {
             if s.volume+16+n+(if rotate {24} else {0})>1073741824 {return "1 GiB session limit"}
             if rotate {
                 let next=s.part+1
-                let path="${s.path}.$next.pcap"
+                let slot=if s.ring {(next-1)%3+1} else {next}
+                let path=if slot==1 {s.path.clone()} else {"${s.path}.$slot.pcap"}
                 let error=start_part(mut s,path)
                 if error!="" {return "Segment $next stopped: $error"}
                 s.volume+=24;s.part=next
@@ -183,7 +202,7 @@ fn pump(mut s:Live,mut b:Book) -> str needs {Driver,Win,std.Unsafe} {
         let stamp=hdr.read_at(0).to_u64()*1000000+hdr.read_at(1).to_u64()
         let frame=analyze(chunk.view_of()[16..16+n],s.link,mut s.flows)
         append_row(mut b,move frame,s.pos+16,n,"$stamp")
-        s.total+=1;s.volume+=16+n;s.pos+=16+n
+        s.active_count+=1;s.total+=1;s.volume+=16+n;s.pos+=16+n
         if b.rows.len()>=100000 {return "100000 packet limit"}
     }
     ""

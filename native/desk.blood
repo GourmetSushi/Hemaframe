@@ -2,7 +2,7 @@ struct Panel {
     annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,
-    bad_bpf:bool=false, segmented:bool=false, guard:u64=0, saved:str="", setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
+    bad_bpf:bool=false, ring:bool=false, segmented:bool=false, guard:u64=0, saved:str="", setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
     raw:std.bytes.Bytes, page:u64=0, tab:u64=0, count:u64=0
 }
 fn bytes_for(mut p:Panel,b:Book) needs {std.sys.Fs} {
@@ -133,8 +133,8 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         box(dc,213,174,3,36,cyan)
         label(dc,mono,228,180,w-280,text,"${p.capture}_")
         label(dc,body,215,226,w-250,muted,"Type a capture filter, e.g. udp port 53000. This controls what gets saved, not just what you see.")
-        label(dc,body,215,257,w-250,muted,"Authorized traffic only. Non-promiscuous. F11 changes the recording limit.")
-        label(dc,bold,215,282,w-250,accent,if p.segmented {"Segmented: 1 GiB total, 25k or 64 MiB per file. View resets per file."} else {"Single PCAP: 100,000 packets or 64 MiB"})
+        label(dc,body,215,257,w-250,muted,"Authorized only, non-promiscuous. F11 segments   F9 ring (reuses files)")
+        label(dc,bold,215,282,w-250,accent,if p.ring {"RING: Keeps last 3 parts only. Older packets lost. 1 GiB session."} else if p.segmented {"Segmented: 1 GiB total, 25k or 64 MiB per file. View resets per file."} else {"Single PCAP: 100,000 packets or 64 MiB"})
         box(dc,214,310,288,40,0xb81e46)
         label(dc,bold,234,318,265,0xffffff,"Choose new PCAP and start     F5")
         label(dc,body,534,318,200,muted,"Cancel     Esc")
