@@ -30,3 +30,6 @@ A minimum length alone accepted an impossible one-byte extension header and part
 
 ### A DHCP message-type hint does not validate the option list
 The layer classifier returned at option 53 and the native dissector trusted that hint. It labeled incomplete and duplicate options as DHCP. Require END, walk lengths through the last option and check padding before exposing fields. The hint also ignored the IP version. Require IPv4 for both decode and cache restore. Keep truncated records after option 53 and a valid-looking message over IPv6 in the negative suite.
+
+### ICMP protocol numbers need the IP version
+The native decoder labeled IPv4 protocol 58 as ICMPv6 and treated four bytes as a complete Echo header. Require matching IP versions and check type-specific lengths before reading the second word. Test a mismatched IP version and every short Echo and Packet Too Big header with and without IPv6 Destination Options.

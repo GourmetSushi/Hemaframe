@@ -5,6 +5,7 @@ fn u32at(d:[u8],i:u64,le:bool) -> u64 {
     if le { u16(d,i,le)+65536*u16(d,i+2,le) } else { u16(d,i,le)*65536+u16(d,i+2,le) }
 }
 struct Frame {
+    ic_type:u64=0,ic_code:u64=0,ic_sum:u64=0,ic_word:u64=0,
     arp_op:u64=0,
     boot_op:u64=0,hw_type:u64=0,hw_len:u64=0,hops:u64=0,xid:u64=0,boot_flags:u64=0,dhcp_kind:u64=0,
     q_kind:u64=0,q_dc:u64=0,q_sc:u64=0,q_size:u64=0,

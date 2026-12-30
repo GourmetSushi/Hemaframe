@@ -1,0 +1,46 @@
+// RFC 4443. Outer message metadata; do not decode quoted packets as Echo.
+fn is_echo6(f:Frame) -> bool {f.ic_type==128 || f.ic_type==129}
+fn ic6_bounds(f:Frame) -> bool {
+    if f.network!="IPv6" || f.transport!="" || f.trans_at<f.net_at+40 || f.end<f.trans_at+4 || f.body!=f.trans_at+4 {return false}
+    if is_echo6(f) || f.ic_type==2 {return f.ic_code==0 && f.end>=f.trans_at+8}
+    f.ic_word==0
+}
+fn ic6_limit(k:str) -> u64 {
+    if k=="icmpv6.type" || k=="icmpv6.code" {return 255}
+    if k=="icmpv6.checksum" || k=="icmpv6.echo.identifier" || k=="icmpv6.echo.sequence_number" {return 65535}
+    if k=="icmpv6.mtu" {return 4294967295}
+    0
+}
+fn ic6_value(k:str,f:Frame) -> u64 {
+    if f.label!="ICMPv6" {return 4294967296}
+    if k=="icmpv6.type" {return f.ic_type}
+    if k=="icmpv6.code" {return f.ic_code}
+    if k=="icmpv6.checksum" {return f.ic_sum}
+    if k=="icmpv6.mtu" && f.ic_type==2 {return f.ic_word}
+    if is_echo6(f) {
+        if k=="icmpv6.echo.identifier" {return f.ic_word/65536}
+        if k=="icmpv6.echo.sequence_number" {return f.ic_word%65536}
+    }
+    4294967296
+}
+fn ic6_text(k:str,f:Frame) -> str {
+    let n=ic6_value(k,f)
+    if n>4294967295 {return ""}
+    if k!="icmpv6.checksum" && k!="icmpv6.echo.identifier" {return "$n"}
+    let digits="0123456789abcdef"
+    let out="0x"
+    for factor in [4096u64,256,16,1] {
+        let i=n/factor%16
+        out="$out${digits[i..i+1]}"
+    }
+    out
+}
+fn ic6_field(f:Frame,at:u64) -> u64 {
+    if at<f.trans_at || at>=f.end {return 0}
+    let n=at-f.trans_at
+    if n<2 {return 1}
+    if n<4 {return 2}
+    if is_echo6(f) && n<8 {return if n<6 {3} else {4}}
+    if f.ic_type==2 && n<8 {return 3}
+    5
+}

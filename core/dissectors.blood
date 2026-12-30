@@ -37,8 +37,20 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
     f.body=body
     f.end=layer(d,link,4).to_u64()
     if proto==1 || proto==58 {
-        f.label=if proto==1 {"ICMP"} else {"ICMPv6"}
+        if proto==1 && !v4 || proto==58 && v4 {return f}
         f.summary="Type ${d[t]} code ${d[t+1]}"
+        if proto==1 {f.label="ICMP";return f}
+        f.ic_type=d[t].to_u64();f.ic_code=d[t+1].to_u64();f.ic_sum=be(d,t+2)
+        if !ic6_bounds(f) {f.summary="Incomplete or unsupported ICMPv6";return f}
+        f.label="ICMPv6"
+        if is_echo6(f) || f.ic_type==2 {
+            f.ic_word=u32at(d,t+4,false)
+            if f.ic_type==2 {f.summary="Packet Too Big, MTU ${f.ic_word}"}
+            else {
+                let role=if f.ic_type==128 {"Request"} else {"Reply"}
+                f.summary="Echo $role, ID ${f.ic_word/65536}, seq ${f.ic_word%65536}"
+            }
+        }
         return f
     }
     if proto!=6 && proto!=17 { return f }

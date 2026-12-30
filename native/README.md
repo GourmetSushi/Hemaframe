@@ -38,7 +38,7 @@ Peaks are sampled, not OS high-water marks. Minute values are medians. This test
 
 `hemaframe-cli.exe demo.pcap --follow 0` shows printable data, missing intervals, repeat and conflict totals. `--follow-map 0` instead prints TSV: direction (0 is the first payload sender), data/gap, relative byte offset, contributing frame (next frame for gaps), hex data or gap length. Output contains actual payload. Treat it as sensitive. These commands are not MCP tools.
 
-First observed bytes win overlaps, even if later data starts earlier. A gap is not a zero byte. Only internal holes are detectable. Offsets start at the lowest observed payload sequence per direction. Limits per direction: 16 MiB sequence span, 32 MiB submitted payload including retransmissions, 131,072 segments. The desktop shows at most 1,024 runs per direction, split at frame boundaries and 56 characters. Large streams can block the UI during reconstruction. This is not endpoint-specific TCP emulation. A new SYN after FIN or reset starts another stream. Older HFI1 through HFI7 indexes must be rebuilt with F4 then F7 after moving the old index aside.
+First observed bytes win overlaps, even if later data starts earlier. A gap is not a zero byte. Only internal holes are detectable. Offsets start at the lowest observed payload sequence per direction. Limits per direction: 16 MiB sequence span, 32 MiB submitted payload including retransmissions, 131,072 segments. The desktop shows at most 1,024 runs per direction, split at frame boundaries and 56 characters. Large streams can block the UI during reconstruction. This is not endpoint-specific TCP emulation. A new SYN after FIN or reset starts another stream. Older HFI1 through HFI8 indexes must be rebuilt with F4 then F7 after moving the old index aside.
 
 `python core/tcp_bench.py CLI TSHARK` compares a generated single-direction stream of repeated 1,024-byte segments with `-z follow,tcp,raw,0`. Every byte checked. Raw times below include process startup and collecting/splitting output, not hex decoding or comparison. One warm-up, five alternating samples, Windows 11, TShark 5.0.1; different text formats, unchecked synthetic checksums, no loss. Not a general dissection benchmark.
 
@@ -133,7 +133,7 @@ First-observed order. Bars show relative counts. Maximum 32,768 groups per view;
 
 ## DNS metadata
 
-Try `hemaframe-cli.exe demo.pcap -Y "dns.flags.response == 1" -T fields -e frame.number -e dns.id -e dns.qry.type -e dns.count.answers`. The desktop filter, CLI and indexed queries use the same metadata. IDs display in hexadecimal; use decimal comparisons. Flags use 0 or 1. `dns.flags.rcode` is present only on responses. Other fields: `dns.flags.opcode`, `dns.flags.truncated`, `dns.count.queries`, `dns.count.auth_rr`, `dns.count.add_rr`. The HFI8 format preserves the fields without storing names or answer data.
+Try `hemaframe-cli.exe demo.pcap -Y "dns.flags.response == 1" -T fields -e frame.number -e dns.id -e dns.qry.type -e dns.count.answers`. The desktop filter, CLI and indexed queries use the same metadata. IDs display in hexadecimal; use decimal comparisons. Flags use 0 or 1. `dns.flags.rcode` is present only on responses. Other fields: `dns.flags.opcode`, `dns.flags.truncated`, `dns.count.queries`, `dns.count.auth_rr`, `dns.count.add_rr`. The HFI9 format preserves the fields without storing names or answer data.
 
 Partial RFC 1035 support: UDP port 53, exactly one uncompressed question, up to 512 resource records. Owner names may point to question label boundaries. Record lengths and IN A/AAAA sizes are checked. Other RDATA is opaque. Unsupported layouts and incomplete records can remain UDP, including truncated replies. No TCP DNS, EDNS extended response code, or general compression chains. No hostname or address-record export. `python core/dns_test.py CLI TSHARK` compares generated queries and responses and checks malformed records separately.
 
@@ -166,3 +166,9 @@ Native scope: IPv4 UDP 67/68 or relay 67/67, DHCP cookie, message type 1–8 as 
 Filter `arp.opcode == 2 && arp.src.proto_ipv4 == 192.0.2.0/24` to isolate replies from a subnet. Select Sender IPv4 or Target IPv4 to see the four bytes. Click the hex bytes to select the matching field. `arp.dst.proto_ipv4` is the target protocol address, not the Ethernet destination. ARP does not populate `ip.src` or `ip.dst`.
 
 The CLI also exports `arp.hw.type`, `arp.proto.type`, `arp.hw.size`, and `arp.proto.size`. Ethernet/IPv4 layout only (RFC 826), including supported VLAN tags. Unknown operations are displayed numerically. No MAC export or inference about address ownership. Run `python core/arp_test.py CLI TSHARK --cache --desktop` to check fields and tagged reply highlights.
+
+## ICMPv6
+
+Use `icmpv6.type == 129` to isolate Echo Replies or `icmpv6.mtu < 1500` for Packet Too Big reports below 1,500 bytes. Select a field to locate its bytes. `icmpv6.type`, `icmpv6.code` and `icmpv6.checksum` report the outer header. `icmpv6.echo.identifier` and `icmpv6.echo.sequence_number` apply only to Echo Request/Reply; `icmpv6.mtu` applies only to Packet Too Big. Compare in decimal. Checksum and identifier display in hexadecimal.
+
+The checksum is reported, not verified. Echo and Packet Too Big require code 0 and at least eight bytes. Other types receive only a four-byte header check. Quoted packets, neighbor discovery options and fragments are not dissected. A reported MTU is not a verified path MTU. See RFC 4443. Run `python core/icmp6_test.py CLI TSHARK --cache --desktop` on Windows.

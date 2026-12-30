@@ -1,8 +1,9 @@
 // Metadata only: values are generated numbers and addresses, never raw packet strings.
 fn exportable(k:str) -> bool {
-    arp_address(k) || arp_limit(k)!=0 || dhcp_limit(k)!=0 || quic_limit(k)!=0 || h2_limit(k)!=0 || tls_limit(k)!=0 || dns_limit(k)!=0 || k=="frame.number" || k=="frame.cap_len" || k=="ip.src" || k=="ip.dst" || k=="ip.addr" || k=="tcp.stream" || flag_mask(k)!=0 || k=="tcp.srcport" || k=="tcp.dstport" || k=="tcp.port" || k=="udp.port" || k=="udp.srcport" || k=="udp.dstport"
+    ic6_limit(k)!=0 || arp_address(k) || arp_limit(k)!=0 || dhcp_limit(k)!=0 || quic_limit(k)!=0 || h2_limit(k)!=0 || tls_limit(k)!=0 || dns_limit(k)!=0 || k=="frame.number" || k=="frame.cap_len" || k=="ip.src" || k=="ip.dst" || k=="ip.addr" || k=="tcp.stream" || flag_mask(k)!=0 || k=="tcp.srcport" || k=="tcp.dstport" || k=="tcp.port" || k=="udp.port" || k=="udp.srcport" || k=="udp.dstport"
 }
 fn field_value(k:str,f:Frame,id:u64,size:u64) -> str {
+    if k.starts_with("icmpv6.") {return ic6_text(k,f)}
     if k.starts_with("arp.") {return arp_text(k,f)}
     if k.starts_with("dhcp.") {return dhcp_text(k,f)}
     if k.starts_with("quic.") {

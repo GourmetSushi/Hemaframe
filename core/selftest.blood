@@ -5,6 +5,8 @@ pub fn main() -> u8 {
         if hello_size(2,45+sid,sid) || hello_size(2,46+sid,sid) || hello_size(2,47+sid,sid) || !hello_size(2,48+sid,sid) {return 12}
         if hello_size(1,44+sid,sid) || !hello_size(1,45+sid,sid) || !hello_size(1,46+sid,sid) {return 11}
     }
+    let echo6=Frame {network:"IPv6",label:"ICMPv6",net_at:14,trans_at:62,body:66,end:70,ic_type:129}
+    if !ic6_bounds(echo6) || ic6_field(echo6,61)!=0 || ic6_field(echo6,66)!=3 || ic6_field(echo6,69)!=4 || ic6_field(echo6,70)!=0 {return 14}
     let tagged=Frame {label:"ARP",net_at:18,end:46}
     if arp_field(tagged,17)!=0 || arp_field(tagged,24)!=2 || arp_field(tagged,32)!=3 || arp_field(tagged,36)!=5 || arp_field(tagged,45)!=4 || arp_field(tagged,46)!=0 {return 13}
     let f=Frame {network:"IPv4",transport:"TCP",src:"192.0.2.9",dst:"203.0.113.5",sp:80,dp:443,flags:16}
