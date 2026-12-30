@@ -54,14 +54,14 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as tmp, socket.socket(
   assert expect('Capture setup').endswith('Loopback   /   127.0.0.1')
   if '--guards' in sys.argv:
    for ch in 'udp'.ljust(256)+' and port 1':assert u.PostMessageW(main,258,ord(ch),0)
-   expect('Invalid BPF input');key(116);expect('Start blocked');assert not path.exists()
+   expect('Invalid capture rule');key(116);expect('Start blocked');assert not path.exists()
    assert u.PostMessageW(main,258,8,0);expect('Capture setup')
   key(122);expect('Segmented')
   mode='Segmented'
   if ring:
    mode='Ring 3';key(120);expect(mode)
   for ch in rule:assert u.PostMessageW(main,258,ord(ch),0)
-  assert expect('BPF: '+rule)==f'Hemaframe    /    {mode}    /    Loopback   /   127.0.0.1    /    BPF: {rule}'
+  assert expect('Save: '+rule)==f'Hemaframe    /    {mode}    /    Loopback   /   127.0.0.1    /    Save: {rule}'
   key(116);choose(path);expect('RECORDING')
   rx.sendto(b'excluded',tx.getsockname());rx.settimeout(2)
   if '--draft' in sys.argv:

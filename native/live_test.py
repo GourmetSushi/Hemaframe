@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as tmp, socket.socket(
    expect('8 shown');key(116)
    assert expect('Capture setup').endswith('Loopback   /   127.0.0.1')
    for ch in rule:assert u.PostMessageW(main,258,ord(ch),0)
-   wait(lambda:text(main)=='Hemaframe    /    Capture setup    /    Loopback   /   127.0.0.1    /    BPF: '+rule)
+   wait(lambda:text(main)=='Hemaframe    /    Capture setup    /    Loopback   /   127.0.0.1    /    Save: '+rule)
    key(116);choose(path)
   else:
    assert expect('Ready: Loopback').endswith(rule) and not path.exists()
@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as tmp, socket.socket(
     key(116);print(expect('Capture setup'))
     for _ in range(256):assert u.PostMessageW(main,258,8,0)
     for ch in rule:assert u.PostMessageW(main,258,ord(ch),0)
-    wait(lambda:text(main)=='Hemaframe    /    Capture setup    /    Loopback   /   127.0.0.1    /    BPF: '+rule)
+    wait(lambda:text(main)=='Hemaframe    /    Capture setup    /    Loopback   /   127.0.0.1    /    Save: '+rule)
     key(116);choose(Path(tmp)/'two.pcap');expect('RECORDING')
     for sock,data in [(first,b'AAAA'),(second,b'BBBB')]:
      sock.settimeout(2);sock.connect(server.getsockname());sock.sendall(data)

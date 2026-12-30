@@ -121,7 +121,7 @@ fn start_part(mut s:Live,path:str) -> str needs {Driver} {
 }
 fn begin(mut s:Live) -> str needs {Driver,Win} {
     if s.segmented && s.path.len()>248 {return "Choose a shorter segment path"}
-    if !s.path.ends_with(".pcap") || s.rule.trim().is_empty() {return "Choose a new .pcap and specify capture BPF"}
+    if !s.path.ends_with(".pcap") || s.rule.trim().is_empty() {return "Choose a new .pcap and enter a capture rule"}
     for i in 0..s.path.len() { if s.path.byte(i)>126 || s.path.byte(i)<32 {return "Use an ASCII capture path"} }
     if !local_output(s.path) {return "Choose a local fixed-drive file, not a link or share"}
     s.lib=Driver.load_lib(c"Npcap\\wpcap.dll",0,0x800)
@@ -147,7 +147,7 @@ fn begin(mut s:Live) -> str needs {Driver,Win} {
         if resize==0 || Driver.buffer_size(resize,p,16777216)!=0 {return "Ring: cannot reserve 16 MiB Npcap buffer"}
     }
     let code=Bpf {}
-    if Driver.compile(compile,p,mut code,z(s.rule),1,0xffffffff)!=0 {return "Invalid BPF"}
+    if Driver.compile(compile,p,mut code,z(s.rule),1,0xffffffff)!=0 {return "Invalid capture rule. Pick a preset or check the syntax."}
     let installed=Driver.install(set,p,mut code)
     Driver.release(free,mut code)
     if installed!=0 || Driver.mode(mode,p,1,mut err)!=0 {return "Npcap setup failed"}

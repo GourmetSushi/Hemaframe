@@ -1,10 +1,10 @@
 # Hemaframe native Windows engineering build
 
-**Clicks ignored or X not working?** Extract alpha.18 into a new folder and launch the new Hemaframe.exe. The window now accepts input across the packet view and title bar. Older builds may still respond to Alt+F4.
+**Clicks ignored or X not working?** Extract alpha.19 into a new folder and launch the new Hemaframe.exe. The window now accepts input across the packet view and title bar. Older builds may still respond to Alt+F4.
 
 **Scale the workspace:** F10 cycles Auto → 125% → 150% → 200% → 100% → Auto. Auto uses system DPI at launch, not per-monitor DPI. The footer shows the actual scale. If the requested zoom would leave less than 900 × 540 logical pixels, enlarge the window or use a lower zoom. This setting lasts for this run.
 
-**Blank window in alpha.14 or .15?** Extract alpha.18 into a fresh directory. It prevents the parent window from painting its title over the packet view. No driver change is required.
+**Blank window in alpha.14 or .15?** Extract alpha.19 into a fresh directory. It prevents the parent window from painting its title over the packet view. No driver change is required.
 
 First-party application code in this target is Blood. The shell calls Windows directly, not WinForms or WebView2. Npcap is optional and not redistributed. The repository also retains the previous desktop, CLI compatibility path, web viewer and MCP implementation for regression comparison. The build harness and external tests are not Blood.
 
@@ -15,7 +15,7 @@ Extract the ZIP and run Hemaframe.exe. The demo opens without network activity. 
 - Type a display filter and press Enter. Try `tcp && (http || frame.number >= 8)`. Esc clears. Click a row, then a field or byte. Up/down navigates packets, Page Up/Down pages through the first 16 KiB of bytes. F6 toggles light/dark.
 - F2 isolates the selected TCP stream. Press it again offline for an ASCII preview. Left/right selects the first row of each direction. Up/down moves one line. Enter jumps to the original frame. Esc returns to the packet table.
 - F3 picks a baseline and shows frames belonging to new bidirectional IP/port/transport tuples. A changed ephemeral port counts as new. F4 opens a saved capture.
-- F5 opens setup. Choose an authorized interface with left/right, type a capture filter such as `udp port 53000`, press F5 and choose a **new** PCAP on a local fixed drive, outside redirected folders. This is BPF, not the display language. F7 pauses display only. The capture filter is visible in the window title during setup; do not put private data in it. F8 stops. F9 reopens the saved file. Local recording is non-promiscuous. Drivers can still deliver unrelated traffic if the filter is broad. Never share private captures.
+- F5 opens setup. Choose an authorized interface with left/right, choose DNS lookups (port 53), Web TCP 443 or Ping + errors, or type a rule such as `udp port 53000`, press F5 and choose a **new** PCAP on a local fixed drive, outside redirected folders. A capture rule (BPF) limits what gets saved. A display filter just hides rows. Port labels describe common uses, not guaranteed protocols. Click Clear rule before typing a replacement. F7 pauses display only. The capture filter is visible in the window title during setup; do not put private data in it. F8 stops. F9 reopens the saved file. Local recording is non-promiscuous. Drivers can still deliver unrelated traffic if the filter is broad. Never share private captures.
 
 ## Segmented recording (source builds after alpha.1)
 

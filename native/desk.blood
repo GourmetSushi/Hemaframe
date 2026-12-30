@@ -1,4 +1,5 @@
 struct Panel {
+    hot:i32=0,
     annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,
@@ -32,6 +33,44 @@ fn showtime(stamp:str) -> str {
     let ss="${100+sec%60}"
     let ms="${1000+us/1000%1000}"
     "${sec/3600%24}:${mm[1..3]}:${ss[1..3]}.${ms[1..4]}"
+}
+// All coordinates are logical pixels after the inverse F10 transform.
+fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
+    if w<900 || h<540 || x<0 || y<0 || x>=w || y>=h || p.note_frame!=0 || p.show_stats || p.preview.active {return 0}
+    if y<54 && x>=w-144 && x<w-18 {return 7}
+    if p.setup {
+        if y>=120 && y<156 && x>=213 && x<w-33 {return 11}
+        if y>=168 && y<202 && x>=214 && x<854 && (x-214)%160<152 {return 12+(x-214)/160}
+        if y>=310 && y<350 && x>=214 && x<502 {return 16}
+        if y>=310 && y<350 && x>=530 && x<726 {return 17}
+        return 0
+    }
+    if y<54 {
+        if x>=175 && x<280 {return 1}
+        if x>=285 && x<386 {return 2}
+        if x>=390 && x<469 {return 3}
+        if x>=w-431 && x<w-330 {return 4}
+        if !p.recording && x>=w-330 && x<w-250 {return 5}
+        if !p.recording && x>=w-250 && x<w-144 {return 6}
+    }
+    if y>=68 && y<105 {
+        if !p.recording && x>=w-203 && x<w-112 {return 8}
+        if x>=w-112 && x<w-18 {return 9}
+    }
+    if !p.recording && x>=185 && x<345 && y>=h-277 && y<h-253 {return 10}
+    0
+}
+fn hint(p:Panel) -> str {
+    if p.hot==7 {return if p.recording {"Stop and keep the saved packets."} else {"Choose what to record. Nothing starts yet."}}
+    if p.hot==2 {return "Select a TCP packet to follow its conversation."}
+    if p.hot==3 {return "Find conversations missing from a second file."}
+    if p.hot==5 {return "Explore eight sample packets. No recording."}
+    if p.hot==6 {return "Inspect a saved PCAP or PCAPNG file."}
+    if p.hot==8 {return "See who talked to whom and how much."}
+    if p.hot==9 || p.hot==1 {return "Show all packets without changing the file."}
+    if p.hot==10 {return "Read notes stored with a PCAPNG packet."}
+    if p.hot==4 {return "Switch between light and dark."}
+    ""
 }
 fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) needs {Win} {
     let bg:u32=if p.light {0xf3f5f8} else {0x11151d}
@@ -113,6 +152,11 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,0,0,w,54,pane)
     box(dc,20,15,5,23,accent);box(dc,34,15,5,23,accent);box(dc,25,24,9,5,accent)
     label(dc,bold,51,15,135,text,"HEMAFRAME")
+    let hover:u32=if p.light {0xd4ebeb} else {0x324656}
+    if !p.setup {
+        let lefts=[175i32,285,390,w-431,w-330,w-250]
+        let widths=[105i32,101,79,101,80,106]
+        for i in 0..6 {if p.hot==i.to_i32()+1 {box(dc,lefts[i],8,widths[i],38,hover)}}
     label(dc,bold,192,15,78,text,"Packets")
     label(dc,bold,296,15,86,muted,"Stream F2")
     label(dc,bold,395,15,if w<935 {72} else {90},muted,if w<935 {"Compare"} else {"Compare F3"})
@@ -120,31 +164,49 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     label(dc,body,w-431,15,83,muted,if p.light {"Dark  F6"} else {"Light  F6"})
     label(dc,bold,w-327,15,78,text,"Demo")
     label(dc,bold,w-243,15,84,text,"Open  F4")
-    box(dc,w-144,11,126,32,0xb81e46)
+    } else {label(dc,bold,191,15,300,cyan,"Capture setup")}
+    box(dc,w-144,11,126,32,if p.hot==7 {0xd32b58} else {0xb81e46})
     label(dc,bold,w-123,15,103,0xffffff,if p.recording {"Stop     F8"} else if p.setup {"Start    F5"} else {"Capture  F5"})
     if p.setup {
-        label(dc,bold,32,86,w-64,text,"CAPTURE   /   Local recording")
-        label(dc,body,32,126,175,muted,"Interface")
-        box(dc,213,120,w-246,36,pane)
+        label(dc,bold,32,80,w-64,text,"Record packets    /    Choose a connection and what to save. Nothing is recording yet.")
+        label(dc,body,32,126,175,muted,"1    Connection")
+        box(dc,213,120,w-246,36,if p.hot==11 {hover} else {pane})
         label(dc,bold,228,126,w-475,text,p.adapter)
         label(dc,body,w-245,126,210,cyan,"Change   /   Left or Right")
-        label(dc,body,32,180,175,muted,"Capture BPF")
-        box(dc,213,174,w-246,36,pane)
-        box(dc,213,174,3,36,cyan)
-        label(dc,mono,228,180,w-280,text,"${p.capture}_")
-        label(dc,body,215,226,w-250,muted,"Type a capture filter, e.g. udp port 53000. This controls what gets saved, not just what you see.")
-        label(dc,body,215,257,w-250,muted,"Authorized only, non-promiscuous. F11 segments   F9 ring (reuses files)")
-        label(dc,bold,215,282,w-250,accent,if p.ring {"RING: Keeps last 3 parts only. Older packets lost. 1 GiB session."} else if p.segmented {"Segmented: 1 GiB total, 25k or 64 MiB per file. View resets per file."} else {"Single PCAP: 100,000 packets or 64 MiB"})
-        box(dc,214,310,288,40,0xb81e46)
-        label(dc,bold,234,318,265,0xffffff,"Choose new PCAP and start     F5")
-        label(dc,body,534,318,200,muted,"Cancel     Esc")
-        label(dc,bold,215,377,w-260,accent,p.note)
+        label(dc,body,32,173,175,muted,"2    What to save")
+        let choices=["DNS lookups","Web TCP 443","Ping + errors","Clear rule"]
+        let rules=["port 53","tcp port 443","icmp or icmp6",""]
+        for i in 0..4 {
+            let x=214+i.to_i32()*160
+            box(dc,x,168,152,34,if p.hot==12+i.to_i32() {hover} else if i<3 && p.capture==rules[i] {selected} else {pane})
+            if i<3 && p.capture==rules[i] {box(dc,x,199,152,3,cyan)}
+            label(dc,bold,x+15,173,133,cyan,choices[i])
+        }
+        label(dc,body,32,219,176,muted,"Capture rule")
+        box(dc,213,213,w-246,36,pane);box(dc,213,213,3,36,cyan)
+        label(dc,mono,228,219,w-280,if p.capture=="" {muted} else {text},if p.capture=="" {"Pick a choice above or type a custom rule here"} else {"${p.capture}_"})
+        label(dc,body,215,253,w-250,muted,"Only matching packets are saved. Display filters can hide them later without changing the file.")
+        label(dc,bold,215,280,w-250,if p.ring {accent} else {muted},if p.ring {"Ring: only the last 3 parts survive. F9 to turn off."} else if p.segmented {"Split files: up to 1 GiB total. F11 to turn off."} else {"One file: 100,000 packets or 64 MiB.   F11 split files   /   F9 ring"})
+        box(dc,214,310,288,40,if p.hot==16 {0xd32b58} else {0xb81e46})
+        label(dc,bold,234,318,265,0xffffff,"Choose file and start     F5")
+        if p.hot==17 {box(dc,530,310,196,40,hover)}
+        label(dc,body,543,318,176,text,"Cancel     Esc")
+        if p.note=="Capture setup    /    ${p.adapter}" || p.note=="Capture setup" {
+            let tip=if p.capture=="port 53" {"Port 53: look for a domain name request and its reply. Encrypted DNS uses other ports."} else if p.capture=="tcp port 443" {"TCP port 443: often HTTPS. You can see connections, not encrypted page contents."} else if p.capture=="icmp or icmp6" {"ICMP: look for ping requests, replies and network errors."} else {"Choose file and start opens a save dialog. Pick a new file to begin recording."}
+            label(dc,body,215,363,w-260,cyan,tip)
+        } else {label(dc,bold,215,363,w-260,accent,p.note)}
+        box(dc,32,407,w-64,1,line)
+        label(dc,bold,32,423,w-64,cyan,"Which connection?")
+        label(dc,body,32,451,w-64,text,"Loopback stays on this PC. For websites, choose the Wi-Fi or Ethernet connection you use.")
+        label(dc,body,32,480,w-64,muted,"Only record traffic you have permission to inspect. F8 stops recording.")
         return
     }
     box(dc,18,68,w-36,37,pane)
     box(dc,18,68,3,37,if p.note=="Invalid filter" {accent} else {cyan})
     label(dc,bold,33,74,82,cyan,"DISPLAY")
-    label(dc,mono,127,74,w-355,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Filter packets    e.g.  tcp && frame.cap_len >= 64"}} else {p.query.clone()})
+    label(dc,mono,127,74,w-355,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Type tcp then Enter to show only TCP packets"}} else {p.query.clone()})
+    if p.hot==8 {box(dc,w-203,68,91,37,hover)}
+    if p.hot==9 {box(dc,w-112,68,94,37,hover)}
     if !p.recording {label(dc,bold,w-203,74,90,cyan,"Stats F1")}
     label(dc,body,w-112,74,100,muted,"Esc   clear")
     let bottom=h-289
@@ -178,6 +240,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     let split=if w<1150 {355} else {w*38/100}
     box(dc,split,bottom,1,254,line)
     label(dc,bold,22,bottom+12,160,muted,"PACKET FIELDS")
+    if p.hot==10 {box(dc,185,bottom+12,160,24,hover)}
     if !p.recording {label(dc,bold,185,bottom+12,160,cyan,"Comments   Ins")}
     label(dc,bold,split+22,bottom+12,130,muted,"HEX   /   ASCII")
     if b.selected<b.visible.len() {
@@ -244,6 +307,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     }
     box(dc,0,h-35,w,1,line)
     label(dc,bold,21,h-30,180,if p.recording {accent} else {cyan},if p.recording {"REC   ${b.visible.len()} / ${b.rows.len()}"} else {"${b.visible.len()} / ${b.rows.len()} packets"})
+    if p.hot!=0 {label(dc,body,217,h-30,w-236,cyan,hint(p));return}
     label(dc,mono,217,h-30,380,muted,"TCP  ${b.tcp}     UDP  ${b.udp}     ${b.bytes} B")
     label(dc,body,485,h-30,127,muted,if p.zoom==0 {"Auto ${p.percent}% F10"} else {"${p.percent}% F10"})
     label(dc,body,615,h-30,w-630,if p.note=="Invalid filter" {accent} else {muted},p.note)

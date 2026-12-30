@@ -12,7 +12,9 @@
  style:u32=0, proc_addr:u64=0, class_extra:i32=0, window_extra:i32=0,
  instance:u64=0, icon:u64=0, cursor:u64=0, background:u64=0, menu:u64=0, name:u64=0
 }
+@repr(C) struct LeaveRequest { size:u32=24, flags:u32=2, target:u64=0, delay:u32=0, padding:u32=0 }
 extern service Win {
+ fn watch_leave(mut request:LeaveRequest) -> i32 = "TrackMouseEvent";
  fn current_module(name:u64) -> u64 = "GetModuleHandleW";
  fn loaded(name:std.ffi.CStr) -> u64 = "GetModuleHandleA";
  fn arrow(instance:u64,id:u64) -> u64 = "LoadCursorA";

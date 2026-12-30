@@ -30,7 +30,7 @@ fn fitted_scale(mode:i32,dpi:i32,width:i32,height:i32) -> i32 {
     let cap=if width*540<height*900 {width*100/900} else {height*100/540}
     if wanted<100 || cap<100 {100} else if wanted>cap {cap} else {wanted}
 }
-fn display(hwnd:u64,view:u64,w:i32,h:i32,pw:i32,ph:i32,b:Book,p:Panel) needs {Win} {
+fn display(hwnd:u64,view:u64,w:i32,h:i32,pw:i32,ph:i32,b:Book,p:Panel,paint_only:bool) needs {Win} {
     if w<=0 || h<=0 || pw>8192 || ph>8192 {return}
     let screen=Win.dc(hwnd)
     let dc=Win.buffer(screen)
@@ -57,10 +57,12 @@ fn display(hwnd:u64,view:u64,w:i32,h:i32,pw:i32,ph:i32,b:Book,p:Panel) needs {Wi
     let _a=Win.dispose(body);let _b=Win.dispose(bold);let _c=Win.dispose(mono)
     let _free=Win.free(dc)
     let _rel=Win.release(hwnd,screen)
-    let _move=Win.resize(view,0,0,pw,ph,0)
+    let old_size=Rect {}
+    if Win.size(view,mut old_size)==0 || old_size.right!=pw || old_size.bottom!=ph {let _move=Win.resize(view,0,0,pw,ph,0)}
     let previous=Win.send(view,0x172,0,bmp)
     if previous!=0 {let _gone=Win.dispose(previous)}
-    let _title=Win.title(hwnd,z(if p.setup && p.bad_bpf {p.note.clone()} else if p.setup && p.ring {"Hemaframe    /    Ring 3    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.setup && p.segmented {"Hemaframe    /    Segmented    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.setup && p.capture!="" {"Hemaframe    /    Capture setup    /    ${p.adapter}    /    BPF: ${p.capture}"} else if p.recording {"Hemaframe    /    ${b.visible.len()} shown    /    RECORDING    ${p.note}"} else {"Hemaframe    /    ${b.visible.len()} shown    /    ${p.note}"}))
+    if paint_only {return}
+    let _title=Win.title(hwnd,z(if p.setup && p.bad_bpf {p.note.clone()} else if p.setup && p.ring {"Hemaframe    /    Ring 3    /    ${p.adapter}    /    Save: ${p.capture}"} else if p.setup && p.segmented {"Hemaframe    /    Segmented    /    ${p.adapter}    /    Save: ${p.capture}"} else if p.setup && p.capture!="" {"Hemaframe    /    Capture setup    /    ${p.adapter}    /    Save: ${p.capture}"} else if p.recording {"Hemaframe    /    ${b.visible.len()} shown    /    RECORDING    ${p.note}"} else {"Hemaframe    /    ${b.visible.len()} shown    /    ${p.note}"}))
 }
 fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
     let _dpi=Win.scale()
@@ -92,7 +94,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let b=Book {}
     let p=Panel {annotation:Annotation {},stats:Tallies {ids:Map.new<str,u64>()},raw:std.bytes.Bytes.new(),preview:StreamView {}}
     let live=Live {flows:Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()},path:target.clone(),rule:rule.clone()}
-    if target.is_empty() {open_book(mut b,mut p,path,false)} else {p.note="Ready: Loopback    $rule"}
+    if target.is_empty() {open_book(mut b,mut p,path,false);if p.guard!=0 && path==demo_path() {p.note="Demo: select a row, then click a field to see its bytes."}} else {p.note="Ready: Loopback    $rule"}
 
     let devices=Vec.new<Adapter>()
     let adapter:u64=0
@@ -104,6 +106,8 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let pw:i32=0;let ph:i32=0
     let last_draw:u64=0
     let batches:u64=0
+    let hover_dirty=false
+    let watching=false
     let dirty=true
     while Win.exists(hwnd)!=0 {
         let rect=Rect {}
@@ -114,18 +118,33 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             w=pw*100/scale;h=ph*100/scale;dirty=true
         }
         let slots=if h>=540 {((h-439)/28).to_u64()} else {1}
-        if dirty {
-            if live.handle!=0 && b.follow {bytes_for(mut p,b)}
+        if dirty || hover_dirty {
+            if dirty && live.handle!=0 && b.follow {bytes_for(mut p,b)}
             last_draw=Win.ticks()
             if b.selected<b.first { b.first=b.selected }
             if b.selected>=b.first+slots { b.first=b.selected-slots+1 }
-            display(hwnd,view,w,h,pw,ph,b,p)
+            display(hwnd,view,w,h,pw,ph,b,p,!dirty)
+            hover_dirty=false
             dirty=false
         }
         if Win.get(mut event,0,0,0)<=0 || Win.exists(hwnd)==0 {break}
         let msg=event.msg
         let key=event.key
         if msg==16 {break}
+        if msg==675 || msg==512 && event.hwnd==hwnd {
+            let next:i32=0
+            if msg==675 {watching=false}
+            else if pw>0 && ph>0 {
+                if !watching {
+                    let req=LeaveRequest {target:hwnd}
+                    watching=Win.watch_leave(mut req)!=0
+                }
+                next=action_at(p,(event.data%65536).to_i32()*w/pw,(event.data/65536%65536).to_i32()*h/ph,w,h)
+            }
+            if next!=p.hot {p.hot=next;hover_dirty=true}
+            continue
+        }
+        if (msg==513 || msg==256 || msg==258 || msg==5) && p.hot!=0 {p.hot=0;dirty=true}
         if (msg==256 || msg==260) && key==121 {
             if event.data/1073741824%2==0 {p.zoom=(p.zoom+1)%5;dirty=true}
             continue
@@ -228,7 +247,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 let ch=try {std.text.from_utf8_slice([key.to_u8()])?} catch {_=>{""}}
                 p.capture.push(ch)
             } else if key>=32 || key==9 {
-                p.bad_bpf=true;p.capture="";p.note="Invalid BPF input: use at most 256 ASCII characters. Backspace to reset."
+                p.bad_bpf=true;p.capture="";p.note="Invalid capture rule: use at most 256 ASCII characters. Backspace to reset."
             }
             dirty=true;continue
         }
@@ -250,30 +269,40 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             let x=if pw>0 {(event.data%65536).to_i32()*w/pw} else {0}
             let y=if ph>0 {(event.data/65536%65536).to_i32()*h/ph} else {0}
             let click=msg==513
-            let starting=msg==256 && key==116 || click && y<54 && x>=w-144
+            let action=if click {action_at(p,x,y,w,h)} else {0}
+            let starting=msg==256 && key==116 || action==7
             if click && (pw<=0 || ph<=0) {continue}
             if live.handle==0 && (w<900 || h<540 || pw>8192 || ph>8192) {continue}
             if starting && timer==0 {p.note="Capture unavailable: timer failed";dirty=true;continue}
             if p.setup {
-                if p.bad_bpf {p.note="Start blocked: Backspace to reset invalid BPF input";dirty=true;continue}
+                if action==17 {p.setup=false;p.note="Offline";dirty=true;continue}
+                if action>=12 && action<=15 {
+                    let rules=["port 53","tcp port 443","icmp or icmp6",""]
+                    p.capture=rules[(action-12).to_u64()].clone();p.bad_bpf=false
+                    p.note="Capture setup    /    ${p.adapter}";dirty=true;continue
+                }
+                if p.bad_bpf {p.note="Start blocked: Backspace to reset invalid rule";dirty=true;continue}
                 if msg==256 && key==120 {p.ring=!p.ring;p.segmented=p.ring;dirty=true;continue}
                 if msg==256 && key==122 {p.segmented=p.ring || !p.segmented;p.ring=false;dirty=true;continue}
-                if click && y>=310 && y<=350 && x>=530 && x<=726 {p.setup=false;p.note="Offline";dirty=true;continue}
-                if !devices.is_empty() && (msg==256 && (key==37 || key==39) || click && y>=120 && y<156) {
+                if !devices.is_empty() && (msg==256 && (key==37 || key==39) || action==11) {
                     adapter=if !selected_device {0} else {(adapter+if key==37 {devices.len()-1} else {1})%devices.len()}
                     selected_device=true
                     p.adapter=devices[adapter].name.clone();p.note="Capture setup";dirty=true;continue
                 }
-                if !starting && !(click && y>=310 && y<=350 && x>=214 && x<=502) {
+                if !starting && action!=16 {
                     if msg==256 {let _typed=Win.translate(event)}
                     continue
                 }
             }
-            if live.handle==0 && (msg==256 && key==112 || click && y>=64 && y<102 && x>=w-203 && x<w-112) {
+            if action==9 {
+                p.query="";let _ok=refilter(mut b,"");p.applied="";p.tab=0;p.note="Filter cleared";bytes_for(mut p,b)
+                live.refresh=0;dirty=true;continue
+            }
+            if live.handle==0 && (msg==256 && key==112 || action==8) {
                 show_counts(mut p,b,0);dirty=true;continue
             }
             let prev=b.selected
-            if msg==256 && key==119 || click && y<54 && x>=w-144 && live.handle!=0 {
+            if msg==256 && key==119 || action==7 && live.handle!=0 {
                 if live.handle!=0 {
                     sample_drops(mut live);let closed=shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.recording=false;p.guard=acquire(p.path);bytes_for(mut p,b);p.note=if closed && live.ring {ring_summary(live,"Stopped Ring")} else if closed {"Stopped    ${live.total} saved    $batches batches    F9 to reopen    drops ${live.drops}"} else {"File close failed: verify last PCAP"}
                     if b.paused { let _ok=refilter(mut b,"");p.query="";p.tab=0;p.applied="";p.page=0;bytes_for(mut p,b) }
@@ -285,7 +314,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 p.note=if p.guard!=0 && indexed_book(mut fresh,p.path,true) {"Index saved    /    F11 indexed open"} else {"Index not saved: check path, size or existing .hfi"}
                 dirty=true;continue
             }
-            if live.handle==0 && !p.setup && (msg==256 && key==45 || click && x>=185 && x<345 && y>=h-277 && y<h-253) {
+            if live.handle==0 && !p.setup && (msg==256 && key==45 || action==10) {
                 p.note="Choose a packet in a supported PCAPNG (16 MiB max)"
                 if p.guard!=0 && b.selected<b.visible.len() {
                     let number=b.visible[b.selected]+1
@@ -322,7 +351,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                     p.note="Capture setup    /    ${p.adapter}";dirty=true;continue
                 }
                 if !prepared {
-                    if !selected_device || devices.is_empty() || p.capture.trim().is_empty() {p.note="Choose an interface and enter a BPF filter";dirty=true;continue}
+                    if !selected_device || devices.is_empty() || p.capture.trim().is_empty() {p.note="Choose what to save and select a connection first";dirty=true;continue}
                     let chosen=pick_file(hwnd,true)
                     if chosen.is_empty() {p.note="Save cancelled or unsupported file name";dirty=true;continue}
                     live.ring=p.ring;live.segmented=p.segmented;live.path=chosen.clone();live.rule=p.capture.clone();live.device=devices[adapter].id.clone()
@@ -334,12 +363,12 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 }
                 dirty=true;continue
             }
-            if live.handle==0 && (msg==256 && key==115 || click && y<54 && x>=w-250 && x<w-144) {
+            if live.handle==0 && (msg==256 && key==115 || action==6) {
                 let chosen=pick_file(hwnd,false)
                 if !chosen.is_empty() {open_book(mut b,mut p,chosen,false)}
                 dirty=true;continue
             }
-            if msg==256 && key==114 || click && y<54 && x>=390 && x<469 {
+            if msg==256 && key==114 || action==3 {
                 if live.handle!=0 {p.note="Stop recording before choosing a baseline"}
                 else {
                     let baseline=pick_file(hwnd,false)
@@ -352,7 +381,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 }
                 dirty=true;continue
             }
-            if msg==256 && key==113 || click && y<54 && x>=285 && x<386 {
+            if msg==256 && key==113 || action==2 {
                 if p.tab==1 && live.handle==0 && p.guard!=0 {
                     let result=StreamView {}
                     let ok=try {preview_stream(mut result,b,p.path)?} catch {_=>{false}}
@@ -369,11 +398,11 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 }
                 dirty=true;continue
             }
-            if click && y<54 && x>=175 && x<280 {
+            if action==1 {
                 p.tab=0;p.query="";p.applied="";let _ok=refilter(mut b,"");bytes_for(mut p,b);p.note="Packets";dirty=true;continue
             }
-            if msg==256 && key==117 || click && y<54 && x>=w-431 && x<w-330 { p.light=!p.light }
-            if live.handle==0 && click && y<54 && x>=w-330 && x<w-250 {open_book(mut b,mut p,demo_path(),false)}
+            if msg==256 && key==117 || action==4 { p.light=!p.light }
+            if live.handle==0 && action==5 {open_book(mut b,mut p,demo_path(),false)}
             if msg==256 && key==38 || msg==522 && key/65536%65536<32768 {if b.selected>0 {b.selected-=1}}
             if msg==256 && key==40 || msg==522 && key/65536%65536>=32768 {if b.selected+1<b.visible.len() {b.selected+=1}}
             if click && y>=150 && y<h-289 {

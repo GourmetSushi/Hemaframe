@@ -2,9 +2,9 @@
 
 Find the conversation that changed, then check the bytes that prove it. Hemaframe is a local packet analyzer for Windows. Its native desktop, capture pipeline, CLI, comparison engine and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
 
-**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.18/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.18/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.18) · [Build and tests](native/README.md)
+**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.19/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.19/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.19) · [Build and tests](native/README.md)
 
-**0.5.0-alpha.18 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
+**0.5.0-alpha.19 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
 
 ![Frame 6 in the native desktop: destination port 80 selected alongside bytes 00 50](native/workspace.png)
 
@@ -76,7 +76,7 @@ The live inspector is a **0.4 preview**. The older stable 0.3 ZIP has the record
 ### Try it
 
 1. **Without a driver:** click Demo, filter `tcp.port == 80 && http`, then select a port to see the matching bytes. Streams & export opens the separate workbench. Follow stream 0 there to read the demo request and response.
-2. **With [Npcap](https://npcap.com/):** select an authorized interface, narrow Capture BPF to your own test traffic, and choose a new `.pcap` file. Click Start capture. Pause display to inspect a frame without stopping the recorder. Press F8 to stop, then Reopen. A blank capture filter saves all visible traffic, not just displayed rows.
+2. **With [Npcap](https://npcap.com/):** select an authorized interface, pick a preset or type a capture rule for your own test traffic, then click **Choose file and start** and select a new `.pcap` file. Pause display to inspect a frame without stopping the recorder. Press F8 to stop, then Reopen. A blank capture filter saves all visible traffic, not just displayed rows.
 3. **To compare:** click Compare, then Show new flows. Click HTTP for the supporting frame. The optional local MCP server can report field ranges without returning packet contents.
 
 ![Loopback test: three UDP packets arrive, disappear under a TCP display filter, then reappear before Stop](live-inspector.gif)
