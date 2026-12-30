@@ -1,5 +1,5 @@
 struct Panel {
-    hot:i32=0, context_off:bool=false,
+    hot:i32=0, pin:str="-", context_off:bool=false,
     annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,
@@ -58,10 +58,18 @@ fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
         if !p.recording && x>=w-203 && x<w-112 {return 8}
         if x>=w-112 && x<w-18 {return 9}
     }
+    if !p.recording && y>=h-281 && y<h-249 {
+        if x>=w-230 && x<w-158 {return 19}
+        if p.pin!="-" && x>=w-154 && x<w-87 {return 20}
+        if p.pin!="-" && x>=w-83 && x<w-16 {return 21}
+    }
     if !p.recording && x>=185 && x<345 && y>=h-277 && y<h-253 {return 10}
     0
 }
 fn hint(p:Panel) -> str {
+    if p.hot==19 {return "Pin or release the selected TCP stream. Keep your filter and inspect other rows.   Ctrl+P"}
+    if p.hot==20 {return "Previous visible packet in the pinned stream.   Home"}
+    if p.hot==21 {return "Next visible packet in the pinned stream.   End"}
     if p.hot==18 {return "Highlight the selected TCP stream without filtering out other packets.   F12"}
     if p.hot==7 {return if p.recording {"Stop and keep the saved packets."} else {"Choose what to record. Nothing starts yet."}}
     if p.hot==2 {return "Select a TCP packet to follow its conversation."}
@@ -209,14 +217,15 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,18,68,3,37,if p.note=="Invalid filter" {accent} else {cyan})
     label(dc,bold,33,74,82,cyan,"DISPLAY")
     let stream="-"
-    if !p.context_off && b.selected<b.visible.len() {
+    if p.pin!="-" {stream=p.pin.clone()}
+    else if !p.context_off && b.selected<b.visible.len() {
         let focus=b.rows[b.visible[b.selected]].f
         if focus.transport=="TCP" && focus.stream!="-" {stream=focus.stream.clone()}
     }
     let active=stream!="-"
     box(dc,w-359,68,148,37,if p.hot==18 {hover} else if active {if p.light {0xd9efed} else {0x193538}} else {pane})
     box(dc,w-359,74,1,24,line);box(dc,w-211,74,1,24,line)
-    label(dc,bold,w-345,74,132,if active {cyan} else {muted},if p.context_off {"Focus off   F12"} else if active {"Focus #$stream   F12"} else {"Auto focus   F12"})
+    label(dc,bold,w-345,74,132,if active {cyan} else {muted},if p.context_off {"Focus off   F12"} else if p.pin!="-" {"Pinned #$stream"} else if active {"Focus #$stream   F12"} else {"Auto focus   F12"})
     label(dc,mono,127,74,w-500,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"tcp.port == 443     /     Enter to apply"}} else {p.query.clone()})
     if p.hot==8 {box(dc,w-203,68,91,37,hover)}
     if p.hot==9 {box(dc,w-112,68,94,37,hover)}
@@ -262,12 +271,23 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     if p.hot==10 {box(dc,185,bottom+12,160,24,hover)}
     if !p.recording {label(dc,bold,185,bottom+12,160,cyan,"Comments   Ins")}
     label(dc,bold,split+22,bottom+12,130,muted,"HEX   /   ASCII")
+    if !p.recording {
+        let pinned=p.pin!="-"
+        let controls=[if pinned {"Unpin"} else {"Pin TCP"},"Prev","Next"]
+        let edges=[w-230,w-154,w-83]
+        for i in 0..3 {
+            let x=edges[i]
+            let enabled=i==0 || pinned
+            box(dc,x,bottom+8,if i==0 {72} else {67},32,if p.hot==19+i.to_i32() {hover} else if enabled {line} else {pane})
+            label(dc,bold,x+9,bottom+12,62,if enabled {cyan} else {muted},controls[i])
+        }
+    }
     if b.selected<b.visible.len() {
         let id=b.visible[b.selected]
         let row=b.rows[id]
         let f=row.f
         let y=bottom+47
-        label(dc,mono,split+164,bottom+12,w-split-190,muted,"Offset ${row.offset}    /    ${row.size} B")
+        label(dc,mono,split+153,bottom+12,w-split-390,muted,if w-split<610 {"+${row.offset}"} else {"Offset ${row.offset}   ${row.size} B"})
         let titles2=["Frame ${id+1}    /    ${row.size} bytes","${f.network}     ${f.src}   >   ${f.dst}","${f.transport}     ${f.sp}   >   ${f.dp}","Source port                   ${f.sp}","Destination port           ${f.dp}","${f.label}    ${f.summary}"]
         let starts=[0u64,f.net_at,f.trans_at,f.trans_at,f.trans_at+2,f.body]
         let ends=[row.size,f.trans_at,f.body,f.trans_at+2,f.trans_at+4,f.end]
