@@ -1,0 +1,146 @@
+// Explicit, offline PCAPNG subset. Never retain comment text in Frame, Book or HFI.
+struct Annotation {
+    lines:Vec<str> = [],block:u64=0,insert:u64=0,stop:u64=0,le:bool=false,terminated:bool=false
+}
+fn note_escape(d:[u8]) -> str {
+    let out=std.bytes.Bytes.new()
+    let digits="0123456789abcdef"
+    for b in d {
+        if b>=32 && b<=126 && b!=92 {out.push_byte(b)} else {
+            out.push_byte(92);out.push_byte(120)
+            out.push_byte(digits.byte(b.to_u64()/16));out.push_byte(digits.byte(b.to_u64()%16))
+        }
+    }
+    try {out.to_str()?} catch {_=>{""}}
+}
+fn note_options(d:[u8],start:u64,stop:u64,le:bool,selected:bool,mut a:Annotation) -> bool {
+    let at=start
+    while at<stop {
+        if stop-at<4 {return false}
+        let tag=u16(d,at,le)
+        let n=u16(d,at+2,le)
+        if tag==0 {
+            if selected {a.insert=at;a.terminated=true}
+            return n==0 && at+4==stop
+        }
+        at+=4
+        let padded=(n+3)/4*4
+        if padded>stop-at {return false}
+        if tag==1 && selected {
+            if n>256 || a.lines.len()>=8 {return false}
+            a.lines.push(note_escape(d[at..at+n]))
+        }
+        at+=padded
+    }
+    at==stop
+}
+fn locate_note(d:[u8],number:u64,mut a:Annotation) -> bool {
+    if number==0 || d.len()<28 || u32at(d,0,true)!=0x0a0d0d0a {return false}
+    let le=u32at(d,8,true)==0x1a2b3c4d
+    if u32at(d,8,le)!=0x1a2b3c4d || u16(d,12,le)!=1 || u16(d,14,le)!=0 {return false}
+    for j in 16..24 {if d[j]!=255 {return false}}
+    let at:u64=0
+    let frames:u64=0
+    let interfaces:u64=0
+    while at<d.len() {
+        if d.len()-at<12 {return false}
+        let kind=u32at(d,at,le)
+        let len=u32at(d,at+4,le)
+        if len<12 || len%4!=0 || len>d.len()-at {return false}
+        let stop=at+len-4
+        if u32at(d,stop,le)!=len {return false}
+        let opts=at+24
+        let selected=false
+        if at==0 {if len<28 {return false}}
+        else if kind==1 {
+            if len<20 || interfaces>=65536 {return false}
+            interfaces+=1;opts=at+16
+        } else if kind==6 {
+            if len<32 || u32at(d,at+8,le)>=interfaces {return false}
+            let size=u32at(d,at+20,le)
+            if size>len-32 || size>u32at(d,at+24,le) {return false}
+            opts=at+28+(size+3)/4*4
+            frames+=1;selected=number==frames
+            if selected {a.block=at;a.le=le;a.insert=stop;a.stop=stop}
+        } else {return false}
+        if !note_options(d,opts,stop,le,selected,mut a) {return false}
+        at+=len
+    }
+    a.block!=0
+}
+fn note_load(path:str,mut data:std.bytes.Bytes) -> bool needs {std.sys.Fs} fails {std.sys.IoError} {
+    let fd=std.sys.Fs.open(path,std.sys.OpenHow.Read)?
+    let good=try {
+        let size=std.sys.Fs.size(fd)?
+        size>=28 && size<=16777216 && std.sys.Fs.read_at(fd,0,size,mut data)?==size
+    } catch {_=>{false}}
+    std.sys.Fs.close(move fd)?
+    good
+}
+fn note_read(path:str,number:u64,mut data:std.bytes.Bytes,mut a:Annotation) -> bool needs {Driver,std.sys.Fs} {
+    if !hfi_path(path) {return false}
+    let handle=acquire(path)
+    if handle==0 {return false}
+    let loaded=try {note_load(path,mut data)?} catch {_=>{false}}
+    let _done=Driver.finish(handle)
+    loaded && locate_note(data.view_of(),number,mut a)
+}
+fn note_num(mut b:Vec<u8>,n:u64,width:u64,le:bool) {
+    let factor:u64=1
+    if !le {factor=if width==2 {256} else {16777216}}
+    for _j in 0..width {
+        b.push((n/factor%256).to_u8())
+        if le {factor*=256} else {factor/=256}
+    }
+}
+fn note_write(path:str,d:[u8],a:Annotation,msg:[u8]) -> bool needs {Driver,Win} {
+    if !path.ends_with(".pcapng") || !local_output(path) || a.lines.len()>=8 || msg.is_empty() || msg.len()>256 {return false}
+    for i in 0..path.len() {if path.byte(i)<32 || path.byte(i)>126 {return false}}
+    let option=Vec.new<u8>()
+    note_num(mut option,1,2,a.le);note_num(mut option,msg.len(),2,a.le)
+    for ch in msg {if ch<32 || ch>126 {return false};option.push(ch)}
+    while option.len()%4!=0 {option.push(0)}
+    if !a.terminated {note_num(mut option,0,4,a.le)}
+    if d.len()+option.len()>16777216 {return false}
+    let length=Vec.new<u8>()
+    note_num(mut length,a.stop+4-a.block+option.len(),4,a.le)
+    let file=Driver.create(z(path),0x40010000,0,0,1,128,0)
+    if file==0xffffffffffffffff || file==0 {return false}
+    let good=write_bytes(file,d[0..a.block+4]) && write_bytes(file,length) && write_bytes(file,d[a.block+8..a.insert]) && write_bytes(file,option)
+    if good && a.terminated {good=write_bytes(file,d[a.insert..a.stop])}
+    if good {good=write_bytes(file,length)}
+    if good && a.stop+4<d.len() {good=write_bytes(file,d[a.stop+4..d.len()])}
+    if !good {let _discard=Win.discard_temp(file,4,[1u8],1)}
+    Driver.finish(file)!=0 && good
+}
+fn note_input(mut msg:Vec<u8>) -> bool needs {std.sys.Stdio} fails {std.sys.IoError} {
+    let chunk=std.bytes.Bytes.new()
+    let ended=false
+    let cr=false
+    while true {
+        chunk.clear()
+        if std.sys.Stdio.read_in(mut chunk)?==0 {break}
+        for ch in chunk.view_of() {
+            if ended || (cr && ch!=10) {return false}
+            if ch==10 {ended=true} else if ch==13 {cr=true} else {
+                if ch<32 || ch>126 || msg.len()>=256 {return false}
+                msg.push(ch)
+            }
+        }
+    }
+    !msg.is_empty() && (!cr || ended)
+}
+fn note_cmd(path:str,id:str,output:str,adding:bool) -> u8 needs {Driver,Win,std.sys.Fs,std.sys.Stdio} {
+    let number=try {std.num.parse_u64(id)?} catch {_=>{return 3}}
+    let data=std.bytes.Bytes.new()
+    let a=Annotation {}
+    if !note_read(path,number,mut data,mut a) {return 2}
+    if adding {
+        let msg=Vec.new<u8>()
+        let good=try {note_input(mut msg)?} catch {_=>{false}}
+        if !good || !note_write(output,data.view_of(),a,msg) {return 4}
+    } else {
+        for line in a.lines {try {std.sys.Stdio.write_out("$line\n")?} catch {_=>{return 2}}}
+    }
+    0
+}

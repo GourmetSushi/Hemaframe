@@ -48,6 +48,21 @@ fn shutdown(mut s:Live) -> bool needs {Driver} {
     if s.lib!=0 { let _ok=Driver.unload(s.lib); s.lib=0 }
     ok!=0
 }
+// Win32 resolves DOS device names even with a suffix, e.g. NUL.pcapng.
+fn device_stem(part:str) -> bool {
+    let n:u64=0
+    while n<part.len() && part.byte(n)!=46 {n+=1}
+    while n>0 && part.byte(n-1)==32 {n-=1}
+    if n<3 || n>7 {return false}
+    let stem=std.bytes.Bytes.new()
+    for i in 0..n {
+        let c=part.byte(i)
+        stem.push_byte(if c>=97 && c<=122 {c-32} else {c})
+    }
+    let name=try {stem.to_str()?} catch {_=>{return true}}
+    if name=="CON" || name=="PRN" || name=="AUX" || name=="NUL" || name=="CONIN$" || name=="CONOUT$" || name=="CLOCK$" {return true}
+    n==4 && (name.starts_with("COM") || name.starts_with("LPT")) && name.byte(3)>=48 && name.byte(3)<=57
+}
 // Refuse network/device namespaces, ADS, traversal and redirected parents before opening Npcap.
 fn local_output(path:str) -> bool needs {Driver} {
     if path.len()<8 || path.len()>=260 || path.byte(1)!=58 || path.byte(2)!=92 {return false}
@@ -58,12 +73,13 @@ fn local_output(path:str) -> bool needs {Driver} {
     for i in 3..path.len()+1 {
         if i==path.len() || path.byte(i)==92 {
             if start==i || path.byte(i-1)==46 || path.byte(i-1)==32 {return false}
+            if device_stem(path[start..i]) {return false}
             if i<path.len() {
                 let flags=Driver.attrs(z(path[0..i]))
                 if flags==0xffffffff || flags/1024%2!=0 || flags/16%2==0 {return false}
             }
             start=i+1
-        } else if path.byte(i)==58 || path.byte(i)==47 {return false}
+        } else if path.byte(i)<32 || path.byte(i)>126 || path.byte(i)==58 || path.byte(i)==47 {return false}
     }
     true
 }

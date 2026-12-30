@@ -2,9 +2,9 @@
 
 Find the conversation that changed, then check the bytes that prove it. Hemaframe is a local packet analyzer for Windows. Its native desktop, capture pipeline, CLI, comparison engine and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
 
-**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.12/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.12/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.12) · [Build and tests](native/README.md)
+**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.13/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.13/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.13) · [Build and tests](native/README.md)
 
-**0.5.0-alpha.12 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
+**0.5.0-alpha.13 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
 
 ![Frame 6 in the native desktop: destination port 80 selected alongside bytes 00 50](native/workspace.png)
 
@@ -18,7 +18,9 @@ Find the conversation that changed, then check the bytes that prove it. Hemafram
 
 Press **F1** offline after filtering or comparing. Switch between conversations, IP endpoints, protocol layers and traffic per second. Enter jumps to the first supporting frame. [Statistics semantics and limits](native/README.md#statistics).
 
-Source builds add ICMPv6 Echo and Packet Too Big metadata. Try `icmpv6.mtu < 1500` or select an Echo sequence number to see the bytes.
+Source builds show [packet comments](native/README.md#packet-comments) on demand with Insert. The native CLI adds comments to a new PCAPNG copy. The original stays untouched.
+
+Alpha.13 adds ICMPv6 Echo and Packet Too Big metadata. Try `icmpv6.mtu < 1500` or select an Echo sequence number to see the bytes.
 
 Alpha.12 adds ARP address filters. Try `arp.opcode == 2` and select Sender IPv4 to highlight its four bytes, even on a tagged frame.
 

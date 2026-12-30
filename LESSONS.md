@@ -33,3 +33,6 @@ The layer classifier returned at option 53 and the native dissector trusted that
 
 ### ICMP protocol numbers need the IP version
 The native decoder labeled IPv4 protocol 58 as ICMPv6 and treated four bytes as a complete Echo header. Require matching IP versions and check type-specific lengths before reading the second word. Test a mismatched IP version and every short Echo and Packet Too Big header with and without IPv6 Destination Options.
+
+### Windows device stems bypass file-only assumptions
+`NUL.pcapng` returned success without leaving an annotated file. Reject case-insensitive DOS device stems in every path component before opening it, including extensions and spaces before the first dot. Test the null sink and a normal `NUL-safe.pcapng` copy; never probe physical ports.

@@ -172,3 +172,20 @@ The CLI also exports `arp.hw.type`, `arp.proto.type`, `arp.hw.size`, and `arp.pr
 Use `icmpv6.type == 129` to isolate Echo Replies or `icmpv6.mtu < 1500` for Packet Too Big reports below 1,500 bytes. Select a field to locate its bytes. `icmpv6.type`, `icmpv6.code` and `icmpv6.checksum` report the outer header. `icmpv6.echo.identifier` and `icmpv6.echo.sequence_number` apply only to Echo Request/Reply; `icmpv6.mtu` applies only to Packet Too Big. Compare in decimal. Checksum and identifier display in hexadecimal.
 
 The checksum is reported, not verified. Echo and Packet Too Big require code 0 and at least eight bytes. Other types receive only a four-byte header check. Quoted packets, neighbor discovery options and fragments are not dissected. A reported MTU is not a verified path MTU. See RFC 4443. Run `python core/icmp6_test.py CLI TSHARK --cache --desktop` on Windows.
+
+## Packet comments
+
+Select an offline packet and press **Insert** or click **Comments**. Left and Right change comments. Page Up and Page Down scroll long ones. Esc returns to packets. Comments are untrusted data. They are not shown automatically, put in the window title, added to HFI or returned by MCP. The original capture still contains them.
+
+To append a comment, provide one line on standard input and a **new** path. Example in PowerShell:
+
+```powershell
+$src = (Resolve-Path .\lab.pcapng).Path
+$dst = Join-Path (Split-Path $src) 'annotated.pcapng'
+'Check the retry on frame 2' | .\hemaframe-cli.exe $src --add-comment 2 $dst
+.\hemaframe-cli.exe $dst --comments 2
+```
+
+The command waits for end of input. Supply 1–256 printable ASCII bytes with an optional final newline. Reading escapes backslash and bytes outside printable ASCII as `\xNN`. No comment prints nothing; unsupported input returns a nonzero status. At most eight comments of up to 256 bytes on the selected Enhanced Packet Block. Use absolute ASCII paths on a local fixed drive. The output must end in `.pcapng`. If writing fails, check for a partial output; do not assume it is usable.
+
+Only PCAPNG 1.0 with one unknown-length section, interface descriptions and enhanced packets, up to 16 MiB including the result. Both byte orders work. The tool rejects other block types, including Decryption Secrets Blocks. **This is not redaction.** The copy retains packet bytes, timestamps, other comments and options. Do not share it without inspecting its contents. Test with `python native/comment_test.py CLI TSHARK --desktop`.

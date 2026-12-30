@@ -1,4 +1,5 @@
 struct Panel {
+    annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,
     bad_bpf:bool=false, segmented:bool=false, guard:u64=0, saved:str="", setup:bool=false, adapter:str="", capture:str="", recording:bool=false, applied:str="", path:str="", query:str="", note:str="", light:bool=false, focus:u64=0, field:u64=0,
@@ -42,6 +43,22 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     let cyan:u32=if p.light {0x006761} else {0x6bd6c6}
     let selected:u32=if p.light {0xfce4eb} else {0x412536}
     box(dc,0,0,w,h,bg)
+    if p.note_frame!=0 {
+        box(dc,0,0,w,60,pane)
+        label(dc,bold,24,18,w-48,cyan,p.note)
+        label(dc,body,24,78,w-48,muted,"PCAPNG    /    Untrusted comment text    /    Non-printable bytes are escaped")
+        let value=p.annotation.lines[p.note_index]
+        let start=p.note_page*720
+        for j in 0..12 {
+            let at=start+j*60
+            if at>=value.len() {break}
+            let end=if at+60>value.len() {value.len()} else {at+60}
+            label(dc,mono,24,124+j.to_i32()*26,w-48,text,value[at..end].clone())
+        }
+        if value.is_empty() {label(dc,body,24,124,w-48,muted,"Empty comment")}
+        label(dc,body,24,h-58,w-48,cyan,"Left / Right: comment     PgUp / PgDn: page ${p.note_page+1} of ${if value.is_empty() {1} else {(value.len()+719)/720}}     Esc: back to packets")
+        return
+    }
     if p.show_stats {
         box(dc,0,0,w,55,pane)
         let modes=["Conversations","IP endpoints","Protocol layers","Traffic per second"]
@@ -160,7 +177,8 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,0,bottom,w,1,line)
     let split=if w<1150 {355} else {w*38/100}
     box(dc,split,bottom,1,254,line)
-    label(dc,bold,22,bottom+12,242,muted,"PACKET FIELDS")
+    label(dc,bold,22,bottom+12,160,muted,"PACKET FIELDS")
+    if !p.recording {label(dc,bold,185,bottom+12,160,cyan,"Comments   Ins")}
     label(dc,bold,split+22,bottom+12,130,muted,"HEX   /   ASCII")
     if b.selected<b.visible.len() {
         let id=b.visible[b.selected]

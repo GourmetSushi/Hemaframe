@@ -59,6 +59,8 @@ jobs:
             python $test indexer/build/app.exe
             if ($LASTEXITCODE -ne 0) { throw "Failed standalone $test" }
           }
+          python native/comment_test.py blood-native/hemaframe-cli.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Failed PCAPNG annotation round trip' }
           python core/icmp6_test.py blood-native/hemaframe-cli.exe --cache
           if ($LASTEXITCODE -ne 0) { throw 'Failed cached ICMPv6 metadata' }
           python core/arp_test.py blood-native/hemaframe-cli.exe --cache

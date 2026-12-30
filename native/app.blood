@@ -57,7 +57,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     if view==0 {return 6}
     let timer=Win.timer(hwnd,1,40,0)
     let b=Book {}
-    let p=Panel {stats:Tallies {ids:Map.new<str,u64>()},raw:std.bytes.Bytes.new(),preview:StreamView {}}
+    let p=Panel {annotation:Annotation {},stats:Tallies {ids:Map.new<str,u64>()},raw:std.bytes.Bytes.new(),preview:StreamView {}}
     let live=Live {flows:Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()},path:target.clone(),rule:rule.clone()}
     if target.is_empty() {open_book(mut b,mut p,path,false)} else {p.note="Ready: Loopback    $rule"}
 
@@ -113,6 +113,22 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 if before!=b.visible.len() && (live.handle==0 || (!b.follow && before==0)) {bytes_for(mut p,b)}
             }
             continue
+        }
+        if p.note_frame!=0 {
+            if msg==256 {
+                let prev=p.note_index
+                if key==27 || key==45 {
+                    p.annotation=Annotation {};p.note_frame=0;p.note="Back to packets";dirty=true;continue
+                }
+                if key==37 && prev>0 {p.note_index-=1}
+                if key==39 && prev+1<p.annotation.lines.len() {p.note_index+=1}
+                if prev!=p.note_index {p.note_page=0}
+                if key==33 && p.note_page>0 {p.note_page-=1}
+                if key==34 && (p.note_page+1)*720<p.annotation.lines[p.note_index].len() {p.note_page+=1}
+                p.note="Frame ${p.note_frame}    Comment ${p.note_index+1} of ${p.annotation.lines.len()}"
+                dirty=true;continue
+            }
+            if msg==258 || msg==513 || msg==522 {continue}
         }
         if p.show_stats {
             if msg==256 {
@@ -222,6 +238,23 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if msg==256 && live.handle==0 && key==118 {
                 let fresh=Book {}
                 p.note=if p.guard!=0 && indexed_book(mut fresh,p.path,true) {"Index saved    /    F11 indexed open"} else {"Index not saved: check path, size or existing .hfi"}
+                dirty=true;continue
+            }
+            if live.handle==0 && !p.setup && (msg==256 && key==45 || click && x>=185 && x<345 && y>=h-277 && y<h-253) {
+                p.note="Choose a packet in a supported PCAPNG (16 MiB max)"
+                if p.guard!=0 && b.selected<b.visible.len() {
+                    let number=b.visible[b.selected]+1
+                    let data=std.bytes.Bytes.new()
+                    let a=Annotation {}
+                    if note_read(p.path,number,mut data,mut a) {
+                        if a.lines.is_empty() {p.note="Frame $number    No packet comments"}
+                        else {
+                            p.note_frame=number;p.note_index=0;p.note_page=0
+                            p.note="Frame $number    Comment 1 of ${a.lines.len()}"
+                            p.annotation=move a
+                        }
+                    }
+                }
                 dirty=true;continue
             }
             if msg==256 && live.handle==0 && key==122 {
