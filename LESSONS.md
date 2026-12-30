@@ -1,5 +1,7 @@
 # Regression notes
 
+- The top-level STATIC repainted its caption over the bitmap after SetWindowText. PrintWindow could return a correct workspace while the actual screen was gray. Keep WS_CLIPCHILDREN and run `python native/visible_test.py EXE` on an interactive Windows desktop before release (launch, parent repaint, resize, restore).
+
 - Check both manual and limit stops. The 1 GiB stop used the generic error status and lost the latest ring slot and retained count. Large loopback records also overflowed the default Npcap buffer (267 drops at a target of 4096/s, 475 at 2048/s); ring mode now requests 16 MiB before recording. Test with `native/soak_test.py EXE 32 4096 --ring --limit`.
 
 - A 40 ms UI timer let the capture queue overflow in a short loopback burst. Poll independently of repaint frequency. Check ordered payloads as well as driver drops (`native/soak_test.py`).

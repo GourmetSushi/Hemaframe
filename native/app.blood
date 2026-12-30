@@ -51,7 +51,8 @@ fn display(hwnd:u64,view:u64,w:i32,h:i32,b:Book,p:Panel) needs {Win} {
 }
 fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
     let _dpi=Win.scale()
-    let hwnd=Win.create(0,c"STATIC",c"Hemaframe",0x10cf0000,40,32,1320,810,0,0,0,0)
+    // WS_CLIPCHILDREN: title changes repaint the STATIC parent, never over the bitmap.
+    let hwnd=Win.create(0,c"STATIC",c"Hemaframe",0x12cf0000,40,32,1320,810,0,0,0,0)
     if hwnd==0 {return 6}
     let view=Win.create(0,c"STATIC",c"",0x5800020e,0,0,100,100,hwnd,0,0,0)
     if view==0 {return 6}
