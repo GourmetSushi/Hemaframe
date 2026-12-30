@@ -24,3 +24,6 @@ Adding DNS to Frame without encoding it in the index made reopened queries silen
 
 ### UDP port collisions
 Port-only NTP and mDNS heuristics ran before UDP DNS validation. Source ports 123 and 5353 hid valid questions sent to port 53. Give port 53 precedence, validate the question excluding both reserved endpoints (0 and 65535) for type and class, and keep collision and zero-field fixtures.
+
+### ServerHello lengths in persistent indexes
+A minimum length alone accepted an impossible one-byte extension header and partial extension entries. Share the size guard with the live parser. Test absent and empty vectors, incomplete entries and the shortest full entry at multiple session ID lengths. Query every restored field on both greetings.

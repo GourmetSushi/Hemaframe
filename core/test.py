@@ -7,7 +7,7 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as tmp:
  p=Path(tmp)
  (p/'package.blood').write_text('Package { name: "probe", version: "0.1.0", entry: "probe.main" }\n')
  chunks=['namespace probe',(here.parent/'main.blood').read_text(encoding='utf8').split('\n',1)[1].replace('@export("layer")','')]
- chunks.extend((here/name).read_text(encoding='utf8') for name in ['packet.blood','dns.blood','filters.blood','fields.blood','streams.blood','dissectors.blood','statistics.blood','selftest.blood'])
+ chunks.extend((here/name).read_text(encoding='utf8') for name in ['packet.blood','dns.blood','tls.blood','filters.blood','fields.blood','streams.blood','dissectors.blood','statistics.blood','selftest.blood'])
  (p/'main.blood').write_text('\n'.join(chunks),encoding='utf8')
  def run(*args):subprocess.run(args,cwd=p,timeout=90,check=True)
  run(blood,'build','--emit','ir','-o',p/'ir')

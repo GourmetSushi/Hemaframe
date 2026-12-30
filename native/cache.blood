@@ -1,4 +1,4 @@
-// HFI3: explicit Windows user-bound sidecars, never consulted by MCP or ordinary open.
+// HFI4: explicit Windows user-bound sidecars, never consulted by MCP or ordinary open.
 // Windows XPRESS Huffman buffer mode. Unpack only after user-scope DPAPI succeeds.
 fn hfi_pack(data:[u8],encode:bool) -> Vec<u8> needs {Win} {
     let ctx:u64=0
@@ -93,7 +93,7 @@ fn envelope_sum(data:[u8],mut digest:Vec<u8>) -> bool needs {Win} {
 }
 fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} {
     let data=Vec.new<u8>()
-    hfi_num(mut data,0x33494648)
+    hfi_num(mut data,0x34494648)
     for byte in digest {data.push(byte)}
     hfi_num(mut data,b.rows.len())
     for row in b.rows {
@@ -105,6 +105,11 @@ fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} 
         for s in [row.stamp.clone(),row.f.label.clone(),row.f.network.clone(),row.f.transport.clone(),row.f.src.clone(),row.f.dst.clone(),row.f.stream.clone(),row.f.summary.clone()] {
             if s.len()>255 {return false}
             hfi_str(mut data,s)
+        }
+        if row.f.label=="TLS" {
+            for n in [row.f.record_type,row.f.record_version,row.f.record_size,row.f.hello,row.f.legacy,row.f.sid_len] {
+                data.push((n%256).to_u8());data.push((n/256).to_u8())
+            }
         }
         if row.f.label=="DNS" {
             for n in [row.f.dns_id,row.f.dns_flags,row.f.dns_type,row.f.dns_an,row.f.dns_ns,row.f.dns_ar] {
@@ -127,7 +132,7 @@ fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} 
     Win.publish_index(z(temp),z(path))!=0
 }
 fn restore_rows(mut b:Book,data:[u8],digest:[u8],size:u64) -> bool {
-    if data.len()<40 || u32at(data,0,true)!=0x33494648 {return false}
+    if data.len()<40 || u32at(data,0,true)!=0x34494648 {return false}
     for i in 0..32 {if data[i+4]!=digest[i] {return false}}
     let count=u32at(data,36,true)
     if count>250000 {return false}
@@ -153,6 +158,21 @@ fn restore_rows(mut b:Book,data:[u8],digest:[u8],size:u64) -> bool {
             let s=try {std.text.from_utf8_slice(data[at+1..end])?} catch {_=>{return false}}
             if k==0 {stamp=s.clone()} else if k==1 {f.label=s.clone()} else if k==2 {f.network=s.clone()} else if k==3 {f.transport=s.clone()} else if k==4 {f.src=s.clone()} else if k==5 {f.dst=s.clone()} else if k==6 {f.stream=s.clone()} else {f.summary=s.clone()}
             at=end
+        }
+        if f.label=="TLS" {
+            if data.len()-at<12 || f.transport!="TCP" {return false}
+            f.record_type=u16(data,at+0,true)
+            f.record_version=u16(data,at+2,true)
+            f.record_size=u16(data,at+4,true)
+            f.hello=u16(data,at+6,true)
+            f.legacy=u16(data,at+8,true)
+            f.sid_len=u16(data,at+10,true)
+            if f.record_type<20 || f.record_type>24 || f.record_version<768 || f.record_version>771 || f.record_size>18432 || f.body+5+f.record_size>f.end {return false}
+            if f.hello!=0 {
+                if f.hello>2 || f.record_type!=22 || f.record_size>16384 || f.legacy<769 || f.legacy>771 || f.sid_len>32 {return false}
+                if !hello_size(f.hello,f.record_size,f.sid_len) {return false}
+            } else if f.legacy!=0 || f.sid_len!=0 {return false}
+            at+=12
         }
         if f.label=="DNS" {
             if data.len()-at<12 {return false}

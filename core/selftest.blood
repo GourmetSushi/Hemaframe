@@ -1,5 +1,10 @@
 // No service providers: the reusable in-memory path must compile without host access.
 pub fn main() -> u8 {
+    for sid in [0u64,2,32] {
+        if hello_size(2,43+sid,sid) || !hello_size(2,42+sid,sid) || !hello_size(2,44+sid,sid) {return 10}
+        if hello_size(2,45+sid,sid) || hello_size(2,46+sid,sid) || hello_size(2,47+sid,sid) || !hello_size(2,48+sid,sid) {return 12}
+        if hello_size(1,44+sid,sid) || !hello_size(1,45+sid,sid) || !hello_size(1,46+sid,sid) {return 11}
+    }
     let f=Frame {network:"IPv4",transport:"TCP",src:"192.0.2.9",dst:"203.0.113.5",sp:80,dp:443,flags:16}
     let terms=Vec.new<Term>()
     if !parse_filter("tcp.port in {79..81} and tcp.flags.syn == 0 and ip.dst == 203.0.113.0/24",mut terms) {return 1}

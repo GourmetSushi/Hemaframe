@@ -1,8 +1,14 @@
 // Metadata only: values are generated numbers and addresses, never raw packet strings.
 fn exportable(k:str) -> bool {
-    dns_limit(k)!=0 || k=="frame.number" || k=="frame.cap_len" || k=="ip.src" || k=="ip.dst" || k=="ip.addr" || k=="tcp.stream" || flag_mask(k)!=0 || k=="tcp.srcport" || k=="tcp.dstport" || k=="tcp.port" || k=="udp.port" || k=="udp.srcport" || k=="udp.dstport"
+    tls_limit(k)!=0 || dns_limit(k)!=0 || k=="frame.number" || k=="frame.cap_len" || k=="ip.src" || k=="ip.dst" || k=="ip.addr" || k=="tcp.stream" || flag_mask(k)!=0 || k=="tcp.srcport" || k=="tcp.dstport" || k=="tcp.port" || k=="udp.port" || k=="udp.srcport" || k=="udp.dstport"
 }
 fn field_value(k:str,f:Frame,id:u64,size:u64) -> str {
+    if k.starts_with("tls.") {
+        let n=tls_value(k,f)
+        if n>65535 {return ""}
+        if k.ends_with(".version") {return "0x030${n%256}"}
+        return "$n"
+    }
     if k.starts_with("dns.") {return dns_text(k,f)}
     if k=="frame.number" {return "$id"}
     if k=="frame.cap_len" {return "$size"}

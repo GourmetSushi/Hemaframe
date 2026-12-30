@@ -67,8 +67,8 @@ fn emit(expr:str,depth:u64,mut terms:Vec<Term>) -> bool {
     }
     let term=Term {name:name.clone(),value:value.clone(),op:op.clone()}
     let mask=flag_mask(name)
-    if name=="tcp.port" || name=="udp.port" || name=="tcp.srcport" || name=="tcp.dstport" || name=="udp.srcport" || name=="udp.dstport" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" || dns_limit(name)!=0 || mask!=0 {
-        let max:u64=if dns_limit(name)!=0 {dns_limit(name)} else if mask!=0 {1} else if name.ends_with("port") {65535} else {4294967295}
+    if name=="tcp.port" || name=="udp.port" || name=="tcp.srcport" || name=="tcp.dstport" || name=="udp.srcport" || name=="udp.dstport" || name=="frame.number" || name=="tcp.stream" || name=="frame.cap_len" || tls_limit(name)!=0 || dns_limit(name)!=0 || mask!=0 {
+        let max:u64=if tls_limit(name)!=0 {tls_limit(name)} else if dns_limit(name)!=0 {dns_limit(name)} else if mask!=0 {1} else if name.ends_with("port") {65535} else {4294967295}
         if op==" in " {
             if !value.starts_with("{") || !value.ends_with("}") {return false}
             let body=value[1..value.len()-1].clone()
@@ -171,6 +171,7 @@ fn accepts(terms:Vec<Term>, f:Frame, id:u64, size:u64) -> bool {
             }
             else if k=="tcp.stream" { f.transport=="TCP" && cmp_num(f.stream_id,testpart) }
             else if k=="frame.number" { cmp_num(id,testpart) }
+            else if k.starts_with("tls.") {let n=tls_value(k,f);n<=65535 && cmp_num(n,testpart)}
             else if k.starts_with("dns.") {let n=dns_number(k,f);n<=65535 && cmp_num(n,testpart)}
             else if k=="frame.cap_len" { cmp_num(size,testpart) }
             else if k.ends_with("port") {

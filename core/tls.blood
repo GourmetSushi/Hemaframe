@@ -1,0 +1,67 @@
+// RFC 5246 sections 6.2 and 7.4.1; RFC 8446 section 4.1.
+// First complete record only. Extension contents, identifiers and randoms stay opaque.
+fn hello_size(kind:u64,size:u64,sid:u64) -> bool {
+    if sid>32 || size>16384 {return false}
+    // ServerHello has a fixed suffix followed by no extensions or a 2-byte vector length.
+    if kind==2 {return size==42+sid || size==44+sid || size>=48+sid}
+    kind==1 && size>=45+sid
+}
+fn read_hello(d:[u8],mut f:Frame) -> bool {
+    let start=f.body
+    if f.end>d.len() || start>f.end || f.end-start<9 || d[start]!=22 {return false}
+    let size=be(d,start+3)
+    if size<42 || size>16384 || size>f.end-start-5 {return false}
+    let stop=start+5+size
+    let kind=d[start+5].to_u64()
+    if (kind!=1 && kind!=2) || d[start+6]!=0 || be(d,start+7)!=size-4 {return false}
+    let version=be(d,start+9)
+    if version<769 || version>771 {return false}
+    let sid=d[start+43].to_u64()
+    if !hello_size(kind,size,sid) {return false}
+    let pos=start+44+sid
+    if pos>stop || stop-pos<3 {return false}
+    if kind==1 {
+        let suites=be(d,pos)
+        pos+=2
+        if suites<2 || suites%2!=0 || suites>=stop-pos {return false}
+        pos+=suites
+        let methods=d[pos].to_u64()
+        pos+=1
+        if methods==0 || methods>stop-pos {return false}
+        pos+=methods
+    } else {pos+=3}
+    if pos<stop {
+        if stop-pos<2 || be(d,pos)!=stop-pos-2 {return false}
+        pos+=2
+        let seen=Vec.new<u64>()
+        while pos<stop {
+            if stop-pos<4 || seen.len()>=128 {return false}
+            let tag=be(d,pos)
+            for prior in seen {if prior==tag {return false}}
+            seen.push(tag)
+            let n=be(d,pos+2)
+            pos+=4
+            if n>stop-pos {return false}
+            pos+=n
+        }
+    }
+    f.hello=kind;f.legacy=version;f.sid_len=sid
+    true
+}
+fn tls_limit(k:str) -> u64 {
+    if k=="tls.record.content_type" || k=="tls.handshake.type" || k=="tls.handshake.session_id_length" {return 255}
+    if k=="tls.record.length" || k=="tls.record.version" || k=="tls.handshake.version" || k=="tls.handshake.length" {return 65535}
+    0
+}
+fn tls_value(k:str,f:Frame) -> u64 {
+    if f.label!="TLS" {return 65536}
+    if k=="tls.record.content_type" {return f.record_type}
+    if k=="tls.record.version" {return f.record_version}
+    if k=="tls.record.length" {return f.record_size}
+    if f.hello==0 {return 65536}
+    if k=="tls.handshake.type" {return f.hello}
+    if k=="tls.handshake.length" && f.record_size>=4 {return f.record_size-4}
+    if k=="tls.handshake.version" {return f.legacy}
+    if k=="tls.handshake.session_id_length" {return f.sid_len}
+    65536
+}

@@ -87,7 +87,14 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
         }
     }
     let app=layer(d,link,5)
-    if app==1 { f.label="TLS"; f.summary="Record type ${d[body]}, ${be(d,body+3)} bytes" }
+    if app==1 {
+        f.label="TLS";f.record_type=d[body].to_u64();f.record_version=be(d,body+1);f.record_size=be(d,body+3)
+        f.summary="Record type ${f.record_type}, ${f.record_size} bytes"
+        if read_hello(d,mut f) {
+            let title=if f.hello==1 {"ClientHello"} else {"ServerHello"}
+            f.summary="$title, ${f.record_size-4} bytes, session ID length ${f.sid_len}"
+        }
+    }
     else if app==2 { f.label="HTTP"; f.summary=if d[body]==72 && d[body+1]==84 {"Response"} else {"Request"} }
     else if app>=0x200000 { f.label="DHCP"; f.summary="Message type ${d[app.to_u64()-0x200000]}" }
     else if app>=0x100000 {
