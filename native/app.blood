@@ -64,11 +64,30 @@ fn display(hwnd:u64,view:u64,w:i32,h:i32,pw:i32,ph:i32,b:Book,p:Panel) needs {Wi
 }
 fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
     let _dpi=Win.scale()
-    // WS_CLIPCHILDREN: title changes repaint the STATIC parent, never over the bitmap.
-    let hwnd=Win.create(0,c"STATIC",c"Hemaframe",0x12cf0000,40,32,1320,810,0,0,0,0)
+    // STATIC returns HTTRANSPARENT even for the caption. Only the bitmap should pass clicks through.
+    let instance=Win.current_module(0)
+    let user=Win.loaded(c"user32.dll")
+    if instance==0 || user==0 {return 6}
+    let proc_addr=Driver.symbol(user,c"DefWindowProcA")
+    let cursor=Win.arrow(0,32512)
+    if proc_addr==0 || cursor==0 {return 6}
+    let name=z("HemaframeDesktop")
+    let ptr=Win.allocate(64,name.len())
+    if ptr==0 {return 6}
+    let _copied=Win.copy_in(ptr,name,name.len())
+    let info=FrameClass {proc_addr:proc_addr,instance:instance,cursor:cursor,name:ptr}
+    let atom=Win.register_frame(mut info)
+    let _free=Win.dispose_mem(ptr)
+    if atom==0 {return 6}
+    // Keep WS_CLIPCHILDREN so caption updates cannot cover the workspace.
+    let hwnd=Win.create(0,c"HemaframeDesktop",c"Hemaframe",0x12cf0000,40,32,1320,810,0,0,instance,0)
     if hwnd==0 {return 6}
     let view=Win.create(0,c"STATIC",c"",0x5800020e,0,0,100,100,hwnd,0,0,0)
     if view==0 {return 6}
+    // A sent WM_CLOSE can destroy hwnd inside GetMessage. A thread timer survives
+    // destruction and wakes the queue so cleanup does not wait for another click.
+    let wake=Win.timer(0,0,250,0)
+    if wake==0 {let _stop=Win.close(hwnd);return 6}
     let timer=Win.timer(hwnd,1,40,0)
     let b=Book {}
     let p=Panel {annotation:Annotation {},stats:Tallies {ids:Map.new<str,u64>()},raw:std.bytes.Bytes.new(),preview:StreamView {}}
@@ -103,7 +122,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             display(hwnd,view,w,h,pw,ph,b,p)
             dirty=false
         }
-        if Win.get(mut event,0,0,0)<=0 {break}
+        if Win.get(mut event,0,0,0)<=0 || Win.exists(hwnd)==0 {break}
         let msg=event.msg
         let key=event.key
         if msg==16 {break}
@@ -386,9 +405,12 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     }
     let ended=shutdown(mut live)
     unlock(mut p)
-    let last=Win.send(view,0x172,0,0)
-    if last!=0 {let _gone=Win.dispose(last)}
-    let _close=Win.close(hwnd)
+    let _cancel=Win.cancel_timer(0,wake)
+    if Win.exists(hwnd)!=0 {
+        let last=Win.send(view,0x172,0,0)
+        if last!=0 {let _gone=Win.dispose(last)}
+        let _close=Win.close(hwnd)
+    }
     if ended {0} else {2}
 }
 fn ring_summary(live:Live,reason:str) -> str {

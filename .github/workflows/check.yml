@@ -59,6 +59,10 @@ jobs:
             python $test indexer/build/app.exe
             if ($LASTEXITCODE -ne 0) { throw "Failed standalone $test" }
           }
+          python native/input_test.py blood-native/Hemaframe.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop hit testing or system close failed' }
+          python native/input_test.py blood-native/Hemaframe.exe --sync
+          if ($LASTEXITCODE -ne 0) { throw 'Synchronous close left a process' }
           python native/comment_test.py blood-native/hemaframe-cli.exe
           if ($LASTEXITCODE -ne 0) { throw 'Failed PCAPNG annotation round trip' }
           python core/icmp6_test.py blood-native/hemaframe-cli.exe --cache

@@ -1,5 +1,7 @@
 # Regression notes
 
+- A top-level STATIC window returned HTTRANSPARENT even on Close. Posted clicks and visible pixels both passed. Check native hit testing on the bitmap, parent, title bar and Close. A synchronous WM_CLOSE also destroyed the window while GetMessage waited indefinitely; verify process exit, not just disappearance.
+
 - The top-level STATIC repainted its caption over the bitmap after SetWindowText. PrintWindow could return a correct workspace while the actual screen was gray. Keep WS_CLIPCHILDREN and run `python native/visible_test.py EXE` on an interactive Windows desktop before release (launch, parent repaint, resize, restore).
 
 - Check both manual and limit stops. The 1 GiB stop used the generic error status and lost the latest ring slot and retained count. Large loopback records also overflowed the default Npcap buffer (267 drops at a target of 4096/s, 475 at 2048/s); ring mode now requests 16 MiB before recording. Test with `native/soak_test.py EXE 32 4096 --ring --limit`.

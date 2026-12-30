@@ -7,7 +7,16 @@
     hook:u64=0, template:u64=0, more:u64=0, reserved:u32=0, extra:u32=0
 }
 @repr(C) struct HfiBlob { size:u32=0, padding:u32=0, address:u64=0 }
+// Win64 WNDCLASSA. Use the system window procedure for real non-client hit testing.
+@repr(C) struct FrameClass {
+ style:u32=0, proc_addr:u64=0, class_extra:i32=0, window_extra:i32=0,
+ instance:u64=0, icon:u64=0, cursor:u64=0, background:u64=0, menu:u64=0, name:u64=0
+}
 extern service Win {
+ fn current_module(name:u64) -> u64 = "GetModuleHandleW";
+ fn loaded(name:std.ffi.CStr) -> u64 = "GetModuleHandleA";
+ fn arrow(instance:u64,id:u64) -> u64 = "LoadCursorA";
+ fn register_frame(mut info:FrameClass) -> u16 = "RegisterClassA";
  fn dpi(hwnd:u64) -> u32 = "GetDpiForWindow";
  fn map_mode(dc:u64,mode:i32) -> i32 = "SetMapMode";
  fn window_ext(dc:u64,x:i32,y:i32,old:u64) -> i32 = "SetWindowExtEx";
@@ -46,6 +55,7 @@ extern service Win {
  fn scale() -> i32 = "SetProcessDPIAware";
  fn size(hwnd:u64,mut rect:Rect) -> i32 = "GetClientRect";
  fn resize(hwnd:u64,x:i32,y:i32,w:i32,h:i32,paint:i32) -> i32 = "MoveWindow";
+ fn cancel_timer(hwnd:u64,id:u64) -> i32 = "KillTimer";
  fn timer(hwnd:u64,id:u64,ms:u32,callback:u64) -> u64 = "SetTimer";
  fn ticks() -> u64 = "GetTickCount64";
  fn title(hwnd:u64,@ptr buf:[u8]) -> i32 = "SetWindowTextA";
