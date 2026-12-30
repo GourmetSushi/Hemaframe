@@ -27,3 +27,6 @@ Port-only NTP and mDNS heuristics ran before UDP DNS validation. Source ports 12
 
 ### ServerHello lengths in persistent indexes
 A minimum length alone accepted an impossible one-byte extension header and partial extension entries. Share the size guard with the live parser. Test absent and empty vectors, incomplete entries and the shortest full entry at multiple session ID lengths. Query every restored field on both greetings.
+
+### A DHCP message-type hint does not validate the option list
+The layer classifier returned at option 53 and the native dissector trusted that hint. It labeled incomplete and duplicate options as DHCP. Require END, walk lengths through the last option and check padding before exposing fields. The hint also ignored the IP version. Require IPv4 for both decode and cache restore. Keep truncated records after option 53 and a valid-looking message over IPv6 in the negative suite.

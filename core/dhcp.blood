@@ -1,0 +1,55 @@
+// DHCPv4, RFC 2131/2132. Validate the native layer hint through END.
+fn dhcp_bounds(f:Frame) -> bool {
+    f.network=="IPv4" && f.transport=="UDP" && (f.sp==67 || f.dp==67) && (f.sp==67 || f.sp==68) && (f.dp==67 || f.dp==68) && f.body<=f.end && f.end-f.body>=244 && (f.boot_op==1 || f.boot_op==2) && f.hw_len<=16 && f.dhcp_kind>=1 && f.dhcp_kind<=8
+}
+fn dhcp_metadata(d:[u8],hint:u64,mut f:Frame) -> bool {
+    let a=f.body
+    if f.end>d.len() || a>f.end || f.end-a<244 || hint!=a+242 {return false}
+    let i=a+243
+    let ended=false
+    while i<f.end {
+        let tag=d[i]
+        i+=1
+        if tag==0 {continue}
+        if ended {return false}
+        if tag==255 {ended=true;continue}
+        if tag==52 || tag==53 || i>=f.end {return false}
+        let size=d[i].to_u64()
+        i+=1
+        if size>f.end-i {return false}
+        i+=size
+    }
+    if !ended {return false}
+    f.boot_op=d[a].to_u64();f.hw_type=d[a+1].to_u64();f.hw_len=d[a+2].to_u64();f.hops=d[a+3].to_u64()
+    f.xid=u32at(d,a+4,false);f.boot_flags=be(d,a+10);f.dhcp_kind=d[hint].to_u64()
+    dhcp_bounds(f)
+}
+fn dhcp_limit(k:str) -> u64 {
+    if k=="dhcp.id" {return 4294967295}
+    if k=="dhcp.flags" {return 65535}
+    if k=="dhcp.type" || k=="dhcp.hw.type" || k=="dhcp.hw.len" || k=="dhcp.hops" || k=="dhcp.option.dhcp" {return 255}
+    0
+}
+fn dhcp_value(k:str,f:Frame) -> u64 {
+    if k=="dhcp.type" {return f.boot_op}
+    if k=="dhcp.hw.type" {return f.hw_type}
+    if k=="dhcp.hw.len" {return f.hw_len}
+    if k=="dhcp.hops" {return f.hops}
+    if k=="dhcp.id" {return f.xid}
+    if k=="dhcp.flags" {return f.boot_flags}
+    f.dhcp_kind
+}
+fn dhcp_text(k:str,f:Frame) -> str {
+    if f.label!="DHCP" {return ""}
+    let n=dhcp_value(k,f)
+    if k!="dhcp.hw.type" && k!="dhcp.id" && k!="dhcp.flags" {return "$n"}
+    let digits="0123456789abcdef"
+    let out="0x"
+    let factor:u64=if k=="dhcp.id" {268435456} else if k=="dhcp.hw.type" {16} else {4096}
+    while factor>0 {
+        let index=n/factor%16
+        out="$out${digits[index..index+1]}"
+        factor=factor/16
+    }
+    out
+}

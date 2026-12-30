@@ -98,7 +98,12 @@ fn analyze(d:[u8],link:u32,mut flows:Tracker) -> Frame {
         }
     }
     else if app==2 { f.label="HTTP"; f.summary=if d[body]==72 && d[body+1]==84 {"Response"} else {"Request"} }
-    else if app>=0x200000 { f.label="DHCP"; f.summary="Message type ${d[app.to_u64()-0x200000]}" }
+    else if app>=0x200000 {
+        if !dhcp_metadata(d,app.to_u64()-0x200000,mut f) {f.summary="Unsupported or incomplete DHCP";return f}
+        f.label="DHCP"
+        let names=["-","Discover","Offer","Request","Decline","ACK","NAK","Release","Inform"]
+        f.summary="${names[f.dhcp_kind]}, message type ${f.dhcp_kind}, hops ${f.hops}"
+    }
     else if app>=0x100000 {
         let q=app.to_u64()-0x100000
         if !dns_records(d,body,q,f.end) {f.summary="Unsupported or incomplete DNS";return f}
