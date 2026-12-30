@@ -61,6 +61,8 @@ jobs:
           }
           python native/input_test.py blood-native/Hemaframe.exe
           if ($LASTEXITCODE -ne 0) { throw 'Desktop hit testing or system close failed' }
+          python native/focus_test.py blood-native/Hemaframe.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Stream focus failed on isolated desktop' }
           python native/input_test.py blood-native/Hemaframe.exe --sync
           if ($LASTEXITCODE -ne 0) { throw 'Synchronous close left a process' }
           python native/comment_test.py blood-native/hemaframe-cli.exe

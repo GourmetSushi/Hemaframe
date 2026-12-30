@@ -1,5 +1,9 @@
 // No service providers: the reusable in-memory path must compile without host access.
 pub fn main() -> u8 {
+    if in_tcp_context(Frame {transport:"TCP",stream:""},"") || in_tcp_context(Frame {transport:"TCP",stream:"10"},"1") {return 33}
+    let zero=Frame {transport:"TCP",stream:"0"}
+    if !in_tcp_context(zero,"0") || in_tcp_context(zero,"1") || in_tcp_context(Frame {transport:"UDP",stream:"0"},"0") || in_tcp_context(Frame {transport:"TCP"},"-") {return 31}
+    if tcp_markers(18)!="SYN ACK" || tcp_markers(0)!="NONE" || tcp_markers(255)!="FIN SYN RST PSH ACK URG ECE CWR" {return 32}
     for sid in [0u64,2,32] {
         if hello_size(2,43+sid,sid) || !hello_size(2,42+sid,sid) || !hello_size(2,44+sid,sid) {return 10}
         if hello_size(2,45+sid,sid) || hello_size(2,46+sid,sid) || hello_size(2,47+sid,sid) || !hello_size(2,48+sid,sid) {return 12}

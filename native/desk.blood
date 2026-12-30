@@ -1,5 +1,5 @@
 struct Panel {
-    hot:i32=0,
+    hot:i32=0, context_off:bool=false,
     annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,
@@ -54,6 +54,7 @@ fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
         if !p.recording && x>=w-250 && x<w-144 {return 6}
     }
     if y>=68 && y<105 {
+        if x>=w-359 && x<w-211 {return 18}
         if !p.recording && x>=w-203 && x<w-112 {return 8}
         if x>=w-112 && x<w-18 {return 9}
     }
@@ -61,6 +62,7 @@ fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
     0
 }
 fn hint(p:Panel) -> str {
+    if p.hot==18 {return "Highlight the selected TCP stream without filtering out other packets.   F12"}
     if p.hot==7 {return if p.recording {"Stop and keep the saved packets."} else {"Choose what to record. Nothing starts yet."}}
     if p.hot==2 {return "Select a TCP packet to follow its conversation."}
     if p.hot==3 {return "Find conversations missing from a second file."}
@@ -157,10 +159,12 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         let lefts=[175i32,285,390,w-431,w-330,w-250]
         let widths=[105i32,101,79,101,80,106]
         for i in 0..6 {if p.hot==i.to_i32()+1 {box(dc,lefts[i],8,widths[i],38,hover)}}
-    label(dc,bold,192,15,78,text,"Packets")
-    label(dc,bold,296,15,86,muted,"Stream F2")
-    label(dc,bold,395,15,if w<935 {72} else {90},muted,if w<935 {"Compare"} else {"Compare F3"})
-    box(dc,190+p.tab.to_i32()*105,51,65,3,accent)
+    box(dc,167,13,1,28,line)
+    label(dc,bold,192,15,78,if p.tab==0 {text} else {muted},"Packets")
+    label(dc,bold,296,15,86,if p.tab==1 {text} else {muted},"Stream F2")
+    label(dc,bold,395,15,if w<935 {72} else {90},if p.tab==2 {text} else {muted},if w<935 {"Compare"} else {"Compare F3"})
+    let tabs=[175i32,285,390]
+    box(dc,tabs[p.tab],51,if p.tab==2 {79} else {100},3,accent)
     label(dc,body,w-431,15,83,muted,if p.light {"Dark  F6"} else {"Light  F6"})
     label(dc,bold,w-327,15,78,text,"Demo")
     label(dc,bold,w-243,15,84,text,"Open  F4")
@@ -204,7 +208,16 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,18,68,w-36,37,pane)
     box(dc,18,68,3,37,if p.note=="Invalid filter" {accent} else {cyan})
     label(dc,bold,33,74,82,cyan,"DISPLAY")
-    label(dc,mono,127,74,w-355,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Type tcp then Enter to show only TCP packets"}} else {p.query.clone()})
+    let stream="-"
+    if !p.context_off && b.selected<b.visible.len() {
+        let focus=b.rows[b.visible[b.selected]].f
+        if focus.transport=="TCP" && focus.stream!="-" {stream=focus.stream.clone()}
+    }
+    let active=stream!="-"
+    box(dc,w-359,68,148,37,if p.hot==18 {hover} else if active {if p.light {0xd9efed} else {0x193538}} else {pane})
+    box(dc,w-359,74,1,24,line);box(dc,w-211,74,1,24,line)
+    label(dc,bold,w-345,74,132,if active {cyan} else {muted},if p.context_off {"Focus off   F12"} else if active {"Focus #$stream   F12"} else {"Auto focus   F12"})
+    label(dc,mono,127,74,w-500,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"tcp.port == 443     /     Enter to apply"}} else {p.query.clone()})
     if p.hot==8 {box(dc,w-203,68,91,37,hover)}
     if p.hot==9 {box(dc,w-112,68,94,37,hover)}
     if !p.recording {label(dc,bold,w-203,74,90,cyan,"Stats F1")}
@@ -224,7 +237,12 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         let row=b.rows[id]
         let f=row.f
         let y=150+j.to_i32()*28
-        if pos==b.selected {box(dc,0,y,w,28,selected);box(dc,0,y,3,28,accent)}
+        let peer=active && in_tcp_context(f,stream)
+        if pos==b.selected {box(dc,0,y,w,28,selected);box(dc,0,y,4,28,accent)}
+        else if peer {
+            box(dc,0,y,w,28,if p.light {0xe7f5f4} else {0x15292f})
+            box(dc,5,y+6,5,16,cyan)
+        }
         let tone=if f.label=="HTTP" {accent} else if f.transport=="UDP" {cyan} else {text}
         label(dc,mono,22,y+2,65,muted,"${id+1}")
         label(dc,mono,96,y+2,135,muted,showtime(row.stamp))
@@ -232,14 +250,15 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         label(dc,mono,dst,y+2,proto-dst-10,text,f.dst)
         label(dc,bold,proto,y+2,88,tone,f.label)
         label(dc,mono,proto+94,y+2,65,text,"${row.size}")
-        label(dc,body,proto+165,y+2,w-proto-178,muted,if f.transport!="" {"${f.sp}  >  ${f.dp}     ${f.summary}"} else {f.summary.clone()})
+        label(dc,body,proto+165,y+2,w-proto-178,muted,if f.transport=="TCP" {"${f.sp} > ${f.dp}    ${tcp_markers(f.flags)}    ${f.summary}"} else if f.transport!="" {"${f.sp}  >  ${f.dp}     ${f.summary}"} else {f.summary.clone()})
     }
     if b.visible.is_empty() {label(dc,body,24,169,w-50,muted,"No matching packets. Press Esc to clear the filter or open a capture.")}
     box(dc,0,bottom,w,254,pane)
     box(dc,0,bottom,w,1,line)
     let split=if w<1150 {355} else {w*38/100}
     box(dc,split,bottom,1,254,line)
-    label(dc,bold,22,bottom+12,160,muted,"PACKET FIELDS")
+    let caption=if b.selected<b.visible.len() {"FRAME #${b.visible[b.selected]+1}"} else {"PACKET FIELDS"}
+    label(dc,bold,22,bottom+12,160,text,caption)
     if p.hot==10 {box(dc,185,bottom+12,160,24,hover)}
     if !p.recording {label(dc,bold,185,bottom+12,160,cyan,"Comments   Ins")}
     label(dc,bold,split+22,bottom+12,130,muted,"HEX   /   ASCII")
@@ -248,7 +267,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         let row=b.rows[id]
         let f=row.f
         let y=bottom+47
-        label(dc,mono,split+164,bottom+12,w-split-190,muted,"frame ${id+1}    file +${row.offset}    ${row.size} B")
+        label(dc,mono,split+164,bottom+12,w-split-190,muted,"Offset ${row.offset}    /    ${row.size} B")
         let titles2=["Frame ${id+1}    /    ${row.size} bytes","${f.network}     ${f.src}   >   ${f.dst}","${f.transport}     ${f.sp}   >   ${f.dp}","Source port                   ${f.sp}","Destination port           ${f.dp}","${f.label}    ${f.summary}"]
         let starts=[0u64,f.net_at,f.trans_at,f.trans_at,f.trans_at+2,f.body]
         let ends=[row.size,f.trans_at,f.body,f.trans_at+2,f.trans_at+4,f.end]

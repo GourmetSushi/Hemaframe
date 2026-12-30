@@ -4,6 +4,24 @@ fn u16(d:[u8],i:u64,le:bool) -> u64 {
 fn u32at(d:[u8],i:u64,le:bool) -> u64 {
     if le { u16(d,i,le)+65536*u16(d,i+2,le) } else { u16(d,i,le)*65536+u16(d,i+2,le) }
 }
+// Compare only within one Book. Stream zero is valid; a dash means unassigned.
+fn in_tcp_context(f:Frame,s:str) -> bool {
+    s!="-" && !s.is_empty() && f.transport=="TCP" && f.stream==s
+}
+fn tcp_markers(flags:u8) -> str {
+    let tags=["FIN","SYN","RST","PSH","ACK","URG","ECE","CWR"]
+    let bits=flags.to_u64()
+    if bits==0 {return "NONE"}
+    let out=""
+    for i in 0..8 {
+        if bits%2==1 {
+            if !out.is_empty() {out.push(" ")}
+            out.push(tags[i])
+        }
+        bits=bits/2
+    }
+    out
+}
 struct Frame {
     ic_type:u64=0,ic_code:u64=0,ic_sum:u64=0,ic_word:u64=0,
     arp_op:u64=0,

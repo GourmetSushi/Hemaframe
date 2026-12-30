@@ -94,7 +94,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let b=Book {}
     let p=Panel {annotation:Annotation {},stats:Tallies {ids:Map.new<str,u64>()},raw:std.bytes.Bytes.new(),preview:StreamView {}}
     let live=Live {flows:Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()},path:target.clone(),rule:rule.clone()}
-    if target.is_empty() {open_book(mut b,mut p,path,false);if p.guard!=0 && path==demo_path() {p.note="Demo: select a row, then click a field to see its bytes."}} else {p.note="Ready: Loopback    $rule"}
+    if target.is_empty() {open_book(mut b,mut p,path,false);if p.guard!=0 && path==demo_path() {p.note="Demo    /    Select a field to locate its bytes."}} else {p.note="Ready: Loopback    $rule"}
 
     let devices=Vec.new<Adapter>()
     let adapter:u64=0
@@ -293,6 +293,10 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                     if msg==256 {let _typed=Win.translate(event)}
                     continue
                 }
+            }
+            if action==18 || msg==256 && key==123 {
+                if click || event.data/1073741824%2==0 {p.context_off=!p.context_off;dirty=true}
+                continue
             }
             if action==9 {
                 p.query="";let _ok=refilter(mut b,"");p.applied="";p.tab=0;p.note="Filter cleared";bytes_for(mut p,b)
