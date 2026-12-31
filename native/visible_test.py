@@ -17,7 +17,7 @@ try:
   rect=wt.RECT();assert u.GetClientRect(hwnd,c.byref(rect));w,h=rect.right,rect.bottom
   pt=wt.POINT();assert u.ClientToScreen(hwnd,c.byref(pt))
   pct=max(100,min((u.GetDpiForWindow(hwnd)*100+48)//96,w*100//900,h*100//540))
-  points=[(6,10),(w-140*pct//100,20*pct//100),(8,80*pct//100),(10,h-110*pct//100)]
+  points=[(6,10),(w-218*pct//100,20*pct//100),(8,80*pct//100),(10,h-110*pct//100)]
   dc=u.GetDC(0)
   try:
    colors=[]

@@ -76,8 +76,8 @@ try:
   try:
    if hover:
     for attempt in range(8):
-     mouse(455,25,512);time.sleep(.012);assert u.PrintWindow(h,mem,3)
-     if g.GetPixel(mem,363,12)==0x564632:break
+     mouse(400,25,512);time.sleep(.012);assert u.PrintWindow(h,mem,3)
+     if g.GetPixel(mem,331,12)==0x564632:break
     else:raise AssertionError('Compare hover missing from rendered bitmap')
    else:assert u.PrintWindow(h,mem,2 if frame else 3)
    g.SelectObject(mem,old)
@@ -139,7 +139,7 @@ try:
   apply('udp',0);send(256,35);wait(lambda:'No visible' in text(h))
   send(258,27);time.sleep(.3);select(4);check([1,3,5,7]);mouse(w-111,r.bottom-266);selected(3)
   pin();select(2);check([4,6,8]);send(258,16);select(1);check([2,4,6,8]);send(256,123);check([])
-  send(256,123);check([3,5,7]);pin();mouse(w-280,22);time.sleep(.35);select(1);check([])
+  send(256,123);check([3,5,7]);pin();mouse(w-380,22);time.sleep(.35);select(1);check([])
   pin();wait(lambda:'Select a TCP packet' in text(h));select(3);check([4,5,6,7,8])
   print('PASS two interleaved streams, reverse path, wrap, excluded/empty views, unpin, file reset');sys.exit(0)
  # The same full rectangle must paint and accept input, including at its edges.
@@ -151,15 +151,15 @@ try:
    actual=pixel(px,py,(x,y));colors.add(hex(actual))
    if actual==color:return
   raise AssertionError((x,y,px,py,hex(color),colors,text(h)))
- for left,right in [(160,256),(260,356),(360,464),(w-431,w-340),(w-335,w-259),(w-254,w-150)]:
+ for left,right in [(160,240),(244,324),(328,412),(w-477,w-413),(w-409,w-347),(w-343,w-285),(w-281,w-224)]:
   over(left,10,left+1,11,0x564632)
   over(right-1,43,right-2,42,0x564632)
   over(right,43,right-2,42,0x281e18)
- over(455,25,363,12,0x564632)
+ over(400,25,331,12,0x564632)
  if os.getenv('HF_DEMO_PNG'):snapshot('compare-hover.png',True)
- send(675);wait(lambda:pixel(363,12)==0x281e18)
- over(w-100,5,w-140,14,0x461eb8)
- over(w-100,24,w-140,14,0x582bd3)
+ send(675);wait(lambda:pixel(331,12)==0x281e18)
+ over(w-200,5,w-218,14,0x461eb8)
+ over(w-200,24,w-218,14,0x582bd3)
  for left,right,y in [(w-359,w-211,68),(w-203,w-112,68),(w-112,w-18,68),(185,345,r.bottom-281),(w-230,w-158,r.bottom-281)]:
   over(left,y,left+1,y+2,0x564632)
   over(right-1,y+28,right-2,y+2,0x564632)
@@ -173,6 +173,20 @@ try:
  select(6);check([3,4,5,7,8])
  if os.getenv("HF_DEMO_PNG"):
   snapshot();snapshot('window.png',frame=True)
+ # Drag both dividers, check physical location and keyboard reset.
+ def drag(x,y,x2,y2):
+  mouse(x,y);send(512,1,x2+(y2<<16));mouse(x2,y2,514);time.sleep(.25)
+ drag(355,r.bottom-140,425,r.bottom-140)
+ assert pixel(425,r.bottom-160)==0x443830
+ drag(570,r.bottom-289,570,r.bottom-340)
+ assert pixel(20,r.bottom-340)==0x443830
+ mouse(w-249,25);wait(lambda:'Workspace layout' in text(h))
+ mouse(90,134);wait(lambda:'Balanced' in text(h));time.sleep(.25)
+ assert pixel(355,r.bottom-160)==0x443830 and pixel(20,r.bottom-289)==0x443830
+ send(258,12);wait(lambda:'Workspace layout' in text(h))
+ if os.getenv('HF_DEMO_PNG'):snapshot('layout.png')
+ send(256,27);wait(lambda:'Back to packets' in text(h))
+ print('PASS drag panes, balanced reset and keyboard layout access')
  select(2);check([])
  select(3);check([4,5,6,7,8]);mouse(w-260,80);check([]);send(256,123);check([4,5,6,7,8])
  for ch in 'tcp':send(258,ord(ch))

@@ -1,0 +1,84 @@
+// Geometry is expressed in logical pixels. Saved ratios are thousandths.
+fn bound_px(v:i32,lo:i32,hi:i32) -> i32 { if v<lo {lo} else if v>hi {hi} else {v} }
+fn field_edge(p:Panel,w:i32) -> i32 {
+    if p.columns==0 {return if w<1150 {355} else {w*38/100}}
+    bound_px((w*p.columns+500)/1000,350,w-435)
+}
+fn list_edge(p:Panel,h:i32) -> i32 {
+    if p.rows_ratio==0 || h<540 {return h-289}
+    bound_px((h*p.rows_ratio+500)/1000,234,h-267)
+}
+fn byte_lines(p:Panel,h:i32) -> u64 {
+    if h<540 {return 1}
+    ((h-list_edge(p,h)-90)/24).to_u64()
+}
+fn layout_box(id:i32) -> Rect {
+    let x=if id<44 {24+(id-40)*207} else {24+(id-44)*207}
+    let y=if id<44 {112} else {244}
+    Rect {left:x,top:y,right:x+195,bottom:y+42}
+}
+fn choose_layout(mut p:Panel,id:i32) {
+    p.columns=if id==42 {490} else if id==43 {340} else {0}
+    p.rows_ratio=if id==41 {800} else if id==43 {415} else {0}
+    p.note=if id==41 {"Packet list"} else if id==42 {"Wide fields"} else if id==43 {"Byte inspection"} else {"Balanced"}
+    p.layout=false;p.page=0;p.hot=0
+}
+// The only persisted preference is a single opt-in DWORD. No paths or filters.
+fn remember_layout(p:Panel) -> bool needs {Win} {
+    let value:u32=(p.columns+1024*p.rows_ratio).to_u32()
+    Win.save_layout(0xffffffff80000001,c"Software\\Hemaframe",c"LayoutV1",4,mut value,4)==0
+}
+fn restore_layout(mut p:Panel) needs {Win} {
+    let value:u32=0;let size:u32=4
+    if Win.read_layout(0xffffffff80000001,c"Software\\Hemaframe",c"LayoutV1",16,0,mut value,mut size)==0 && size==4 && value/1024<=1000 && value%1024<=1000 {
+        p.columns=(value%1024).to_i32();p.rows_ratio=(value/1024).to_i32()
+    }
+}
+fn caption_rect(id:i32,w:i32) -> Rect {
+    let x=w-132+44*(id-30)
+    Rect {left:x,top:0,right:x+44,bottom:54}
+}
+fn caption_hit(x:i32,y:i32,w:i32) -> i32 {
+    if y<0 || y>=54 || x<0 || x>=w {return 0}
+    for i in 0..3 {let id=30+i.to_i32();if inside_tool(caption_rect(id,w),x,y) {return id}}
+    0
+}
+fn draw_caption(dc:u64,w:i32,p:Panel) needs {Win} {
+    let ink:u32=if p.light {0x172337} else {0xe6eaf2}
+    for i in 0..3 {
+        let id=30+i.to_i32();let r=caption_rect(id,w)
+        let hovered=p.hot==id || p.pressed==id
+        let color:u32=if id==32 && hovered {0xffffff} else {ink}
+        let fill:u32=if hovered {if id==32 {0xbe2045} else if p.light {0xd4ebeb} else {0x324656}} else if p.light {0xffffff} else {0x181e28}
+        box(dc,r.left,0,44,54,fill)
+        let x=r.left+16
+        if id==30 {box(dc,x,27,12,1,color)}
+        else if id==31 {
+            if p.maximized {box(dc,x+3,20,10,10,color);box(dc,x+4,21,8,8,fill);box(dc,x,23,10,10,color);box(dc,x+1,24,8,8,fill)}
+            else {box(dc,x,21,12,12,color);box(dc,x+1,22,10,10,fill)}
+        } else {
+            for j in 0..11 {let k=j.to_i32();box(dc,x+k,21+k,2,2,color);box(dc,x+10-k,21+k,2,2,color)}
+        }
+    }
+}
+fn aux_box(id:i32,w:i32,h:i32) -> Rect {
+    let x=if id==50 {18} else if id==55 {w-215} else {190+(id-51)*126}
+    let width=if id==50 {158} else if id==55 {197} else {120}
+    Rect {left:x,top:h-50,right:x+width,bottom:h-14}
+}
+fn aux_allowed(p:Panel,id:i32) -> bool {
+    if id==50 {return true}
+    if p.preview.active {return id==51 || id==52 || id==55}
+    if id==51 {return p.note_index>0}
+    if id==52 {return p.note_index+1<p.annotation.lines.len()}
+    if id==53 {return p.note_page>0}
+    if id==54 {return (p.note_page+1)*720<p.annotation.lines[p.note_index].len()}
+    false
+}
+fn aux_bar(dc:u64,w:i32,h:i32,p:Panel,font:u64,ink:u32,pane:u32,hover:u32) needs {Win} {
+    let labels=if p.preview.active {["Back to stream","Sender A","Sender B","","","Inspect frame ${p.preview.frames[p.preview.cursor]}"]} else {["Back to packets","Previous","Next","Page up","Page down",""]}
+    for i in 0..6 {
+        let id=50+i.to_i32()
+        if aux_allowed(p,id) {tool_label(dc,font,aux_box(id,w,h),ink,if p.hot==id {hover} else {pane},labels[i])}
+    }
+}

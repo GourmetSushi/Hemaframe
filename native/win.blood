@@ -15,6 +15,15 @@
 @repr(C) struct LeaveRequest { size:u32=24, flags:u32=2, target:u64=0, delay:u32=0, padding:u32=0 }
 @repr(C) struct ContrastInfo { size:u32=16, flags:u32=0, scheme:u64=0 }
 extern service Win {
+ fn grab(hwnd:u64) -> u64 = "SetCapture";
+ fn grabbed() -> u64 = "GetCapture";
+ fn ungrab() -> i32 = "ReleaseCapture";
+ fn zoomed(hwnd:u64) -> i32 = "IsZoomed";
+ fn cursor(handle:u64) -> u64 = "SetCursor";
+ fn pointer() -> u32 = "GetMessagePos";
+ fn save_layout(key:u64,path:std.ffi.CStr,name:std.ffi.CStr,kind:u32,mut value:u32,size:u32) -> i32 = "RegSetKeyValueA";
+ fn read_layout(key:u64,path:std.ffi.CStr,name:std.ffi.CStr,flags:u32,kind:u64,mut value:u32,mut size:u32) -> i32 = "RegGetValueA";
+
  fn contrast(action:u32,size:u32,mut info:ContrastInfo,flags:u32) -> i32 = "SystemParametersInfoA";
  fn chrome(hwnd:u64,attr:u32,mut value:u32,size:u32) -> i32 = "DwmSetWindowAttribute";
  fn watch_leave(mut request:LeaveRequest) -> i32 = "TrackMouseEvent";

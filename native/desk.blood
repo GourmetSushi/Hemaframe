@@ -1,4 +1,5 @@
 struct Panel {
+    pressed:i32=0, maximized:bool=false, layout:bool=false, columns:i32=0, rows_ratio:i32=0,
     hot:i32=0, pin:str="-", pin_rows:Vec<u64> = [], pin_epoch:u64=0, pin_ready:bool=false, context_off:bool=false,
     annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
@@ -37,19 +38,19 @@ fn showtime(stamp:str) -> str {
 // All coordinates are logical pixels after the inverse F10 transform.
 // Half-open client rectangles shared by drawing, hover and click routing.
 fn tool_rect(id:i32,w:i32) -> Rect {
-    let lefts=[160i32,260,360,w-431,w-335,w-254,w-144]
-    let widths=[96i32,96,104,91,76,104,126]
+    let lefts=[160i32,244,328,w-477,w-409,w-343,w-220,w-281]
+    let widths=[80i32,80,84,64,62,58,84,57]
     let i=(id-1).to_u64()
     Rect {left:lefts[i],top:10,right:lefts[i]+widths[i],bottom:44}
 }
-fn inspect_rect(id:i32,w:i32,h:i32) -> Rect {
+fn inspect_rect(id:i32,w:i32,h:i32,p:Panel) -> Rect {
     if id==18 {return Rect {left:w-359,top:68,right:w-211,bottom:105}}
     if id==8 {return Rect {left:w-203,top:68,right:w-112,bottom:105}}
     if id==9 {return Rect {left:w-112,top:68,right:w-18,bottom:105}}
-    if id==10 {return Rect {left:185,top:h-281,right:345,bottom:h-249}}
+    if id==10 {return Rect {left:185,top:list_edge(p,h)+8,right:345,bottom:list_edge(p,h)+40}}
     let x=if id==19 {w-230} else if id==20 {w-154} else {w-83}
     let width=if id==19 {72} else {67}
-    Rect {left:x,top:h-281,right:x+width,bottom:h-249}
+    Rect {left:x,top:list_edge(p,h)+8,right:x+width,bottom:list_edge(p,h)+40}
 }
 fn stats_rect(id:i32,w:i32,h:i32) -> Rect {
     if id==26 {return Rect {left:18,top:h-52,right:166,bottom:h-16}}
@@ -70,7 +71,23 @@ fn stats_first(p:Panel,h:i32) -> u64 {
     if p.focus_row>=limit {p.focus_row-limit+1} else {0}
 }
 fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
-    if w<900 || h<540 || x<0 || y<0 || x>=w || y>=h || p.note_frame!=0 || p.preview.active {return 0}
+    let sys=caption_hit(x,y,w)
+    if sys!=0 {return sys}
+    if w<900 || h<540 || x<0 || y<0 || x>=w || y>=h {return 0}
+    if p.layout {
+        for i in 0..6 {let id=40+i.to_i32();if inside_tool(layout_box(id),x,y) {return id}}
+        return 0
+    }
+    if p.note_frame!=0 || p.preview.active {
+        for i in 0..6 {let id=50+i.to_i32();if inside_tool(aux_box(id,w,h),x,y) && aux_allowed(p,id) {return id}}
+        if p.preview.active && x>=12 && x<w-12 && y>=168 && y<168+((h-226)/26)*26 {
+            let limit=((h-226)/26).to_u64()
+            let first=if p.preview.cursor>=limit {p.preview.cursor-limit+1} else {0}
+            let row=(y-168)/26
+            if first+row.to_u64()<p.preview.rows.len() {return 200+row}
+        }
+        return 0
+    }
     if p.show_stats {
         for i in 0..6 {
             let id=22+i.to_i32()
@@ -90,6 +107,10 @@ fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
         if y>=310 && y<350 && x>=530 && x<726 {return 17}
         return 0
     }
+    let edge=list_edge(p,h);let split=field_edge(p,w)
+    if y>=edge-3 && y<edge+4 {return 34}
+    if y>=edge+4 && y<h-35 && x>=split-3 && x<split+4 {return 35}
+    if !p.recording && inside_tool(tool_rect(8,w),x,y) {return 33}
     if y>=10 && y<44 {
         for i in 0..6 {
             let id=i.to_i32()+1
@@ -101,11 +122,13 @@ fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
         let id=actions[i]
         if p.recording && id!=18 && id!=9 {continue}
         if id>=20 && p.pin=="-" {continue}
-        if inside_tool(inspect_rect(id,w,h),x,y) {return id}
+        if inside_tool(inspect_rect(id,w,h,p),x,y) {return id}
     }
     0
 }
 fn hint(p:Panel) -> str {
+    if p.hot==33 {return "Choose a workspace or save pane sizes.    Ctrl+L"}
+    if p.hot==34 || p.hot==35 {return "Drag to resize. Open Layout to reset or save."}
     if p.hot==19 {return "Pin or release the selected TCP stream. Keep your filter and inspect other rows.   Ctrl+P"}
     if p.hot==20 {return "Previous visible packet in the pinned stream.   Home"}
     if p.hot==21 {return "Next visible packet in the pinned stream.   End"}
@@ -133,9 +156,22 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     let cyan:u32=if p.light {0x006761} else {0x6bd6c6}
     let selected:u32=if p.light {0xfce4eb} else {0x412536}
     box(dc,0,0,w,h,bg)
+    if p.layout {
+        box(dc,0,0,w,54,pane)
+        label(dc,bold,24,15,w-190,text,"Workspace layout")
+        label(dc,body,24,72,w-48,muted,"Choose a preset or drag the dividers in the packet view.")
+        let choices=["Balanced","Packet list","Wide fields","Byte inspection","Save as default","Back to packets"]
+        for i in 0..6 {
+            let id=40+i.to_i32()
+            tool_label(dc,bold,layout_box(id),if id==44 {cyan} else {text},if p.hot==id {hover} else {pane},choices[i])
+        }
+        label(dc,body,24,175,w-48,muted,"Current split: ${field_edge(p,w)} px for fields, ${list_edge(p,h)-150} px for packet rows.")
+        label(dc,body,24,300,w-48,muted,"Save only pane sizes for this Windows user. Files, filters and packet data are never stored here.")
+        return
+    }
     if p.note_frame!=0 {
         box(dc,0,0,w,60,pane)
-        label(dc,bold,24,18,w-48,cyan,p.note)
+        label(dc,bold,24,18,w-180,cyan,p.note)
         label(dc,body,24,78,w-48,muted,"PCAPNG    /    Untrusted comment text    /    Non-printable bytes are escaped")
         let value=p.annotation.lines[p.note_index]
         let start=p.note_page*720
@@ -146,7 +182,8 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
             label(dc,mono,24,124+j.to_i32()*26,w-48,text,value[at..end].clone())
         }
         if value.is_empty() {label(dc,body,24,124,w-48,muted,"Empty comment")}
-        label(dc,body,24,h-58,w-48,cyan,"Left / Right: comment     PgUp / PgDn: page ${p.note_page+1} of ${if value.is_empty() {1} else {(value.len()+719)/720}}     Esc: back to packets")
+        label(dc,body,w-204,h-44,178,muted,"Page ${p.note_page+1} of ${if value.is_empty() {1} else {(value.len()+719)/720}}")
+        aux_bar(dc,w,h,p,body,text,pane,hover)
         return
     }
     if p.show_stats {
@@ -188,6 +225,8 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         return
     }
     if p.preview.active {
+        box(dc,0,0,w,54,pane)
+        label(dc,bold,22,15,w-190,text,"TCP stream")
         let v=p.preview
         label(dc,bold,22,70,w-44,text,"TCP REASSEMBLY   /   First observed bytes     A = first payload sender     B = reverse")
         label(dc,body,22,99,w-44,if v.conflicts>0 || v.clipped {accent} else {cyan},p.note)
@@ -198,18 +237,19 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
             let k=first+j
             if k>=v.rows.len() {break}
             let yy=169+j.to_i32()*26
-            if k==v.cursor {box(dc,12,yy-1,w-24,26,selected)}
+            if k==v.cursor {box(dc,12,yy-1,w-24,26,selected)} else if p.hot==200+j.to_i32() {box(dc,12,yy-1,w-24,26,hover)}
             label(dc,bold,24,yy,65,if v.direction[k]==0 {cyan} else {accent},if v.direction[k]==0 {"A"} else {"B"})
             label(dc,mono,114,yy,105,text,"${v.frames[k]}")
             label(dc,mono,235,yy,w-250,text,v.rows[k])
         }
-        label(dc,body,22,h-41,w-44,muted,"Up / Down   line     Left / Right   direction     Enter   inspect source frame     Esc   back to stream")
+        aux_bar(dc,w,h,p,body,text,pane,hover)
         return
     }
     box(dc,0,0,w,54,pane)
     box(dc,20,15,5,23,accent);box(dc,34,15,5,23,accent);box(dc,25,24,9,5,accent)
     label(dc,bold,50,15,108,text,"Hemaframe")
     if !p.setup {
+        if !p.recording {tool_label(dc,body,tool_rect(8,w),text,if p.hot==33 {hover} else {pane},"Layout")}
         let labels=["Packets","Stream","Compare",if p.light {"Dark"} else {"Light"},"Demo","Open"]
         box(dc,148,15,1,24,line)
         for i in 0..6 {
@@ -268,12 +308,12 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     }
     let active=stream!="-"
     let focus_text=if p.context_off {"Focus off"} else if p.pin!="-" {"Pinned #$stream"} else if active {"Focus #$stream"} else {"Auto focus"}
-    tool_label(dc,bold,inspect_rect(18,w,h),if active {cyan} else {muted},if p.hot==18 {hover} else if active {if p.light {0xd9efed} else {0x193538}} else {pane},focus_text)
+    tool_label(dc,bold,inspect_rect(18,w,h,p),if active {cyan} else {muted},if p.hot==18 {hover} else if active {if p.light {0xd9efed} else {0x193538}} else {pane},focus_text)
     box(dc,w-359,74,1,24,line);box(dc,w-211,74,1,24,line)
     label(dc,mono,127,74,w-500,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Type a filter, then press Enter"}} else {p.query.clone()})
-    if !p.recording {tool_label(dc,bold,inspect_rect(8,w,h),cyan,if p.hot==8 {hover} else {pane},"Statistics")}
-    tool_label(dc,body,inspect_rect(9,w,h),muted,if p.hot==9 {hover} else {pane},"Clear")
-    let bottom=h-289
+    if !p.recording {tool_label(dc,bold,inspect_rect(8,w,h,p),cyan,if p.hot==8 {hover} else {pane},"Statistics")}
+    tool_label(dc,body,inspect_rect(9,w,h,p),muted,if p.hot==9 {hover} else {pane},"Clear")
+    let bottom=list_edge(p,h)
     box(dc,0,118,w,32,pane)
     let dst=if w<1100 {415} else {476}
     let proto=dst+if w<1100 {155} else {212}
@@ -304,13 +344,15 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         label(dc,body,proto+165,y+2,w-proto-178,muted,if f.transport=="TCP" {"${f.sp} > ${f.dp}    ${tcp_markers(f.flags)}    ${f.summary}"} else if f.transport!="" {"${f.sp}  >  ${f.dp}     ${f.summary}"} else {f.summary.clone()})
     }
     if b.visible.is_empty() {label(dc,body,24,169,w-50,muted,"No matching packets. Press Esc to clear the filter or open a capture.")}
-    box(dc,0,bottom,w,254,pane)
+    box(dc,0,bottom,w,h-bottom-35,pane)
     box(dc,0,bottom,w,1,line)
-    let split=if w<1150 {355} else {w*38/100}
-    box(dc,split,bottom,1,254,line)
+    let split=field_edge(p,w)
+    box(dc,split,bottom,1,h-bottom-35,line)
+    if p.hot==34 || p.pressed==34 {box(dc,0,bottom-1,w,3,cyan)} else {box(dc,w/2-22,bottom-1,44,3,muted)}
+    if p.hot==35 || p.pressed==35 {box(dc,split-1,bottom,3,h-bottom-35,cyan)} else {box(dc,split-1,bottom+90,3,36,muted)}
     let caption=if b.selected<b.visible.len() {"FRAME #${b.visible[b.selected]+1}"} else {"PACKET FIELDS"}
     label(dc,bold,22,bottom+12,160,text,caption)
-    if !p.recording {tool_label(dc,bold,inspect_rect(10,w,h),cyan,if p.hot==10 {hover} else {pane},"Comments")}
+    if !p.recording {tool_label(dc,bold,inspect_rect(10,w,h,p),cyan,if p.hot==10 {hover} else {pane},"Comments")}
     label(dc,bold,split+22,bottom+12,130,muted,"HEX   /   ASCII")
     if !p.recording {
         let pinned=p.pin!="-"
@@ -318,7 +360,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         for i in 0..3 {
             let id=19+i.to_i32()
             let enabled=i==0 || pinned
-            tool_label(dc,bold,inspect_rect(id,w,h),if enabled {cyan} else {muted},if p.hot==id {hover} else if enabled {line} else {pane},controls[i])
+            tool_label(dc,bold,inspect_rect(id,w,h,p),if enabled {cyan} else {muted},if p.hot==id {hover} else if enabled {line} else {pane},controls[i])
         }
     }
     if b.selected<b.visible.len() {
@@ -363,7 +405,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
             label(dc,if j==3 || j==4 {body} else {bold},x,yy,split-x-14,if field==j {accent} else {text},titles2[j])
         }
         let stride=if w-split>=692 {16u64} else {8u64}
-        for j in 0..8 {
+        for j in 0..byte_lines(p,h) {
             let off=(j+p.page)*stride
             if off>=p.raw.len() {break}
             let yy=y+j.to_i32()*24

@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(dir=out) as d:
  with futures.ThreadPoolExecutor(4) as pool:objs=list(pool.map(compile_ir,sorted((tmp/'ir').glob('*.ll'))))
  aliases=['-Wl,--defsym,'+n+'=__blood_default_'+n for n in ('blood_restore_abnormal_exit','blood_restore_abnormal_exit_async')]
  for name,subsystem in [('Hemaframe.exe','-mwindows'),('hemaframe-cli.exe','-mconsole')]:
-  run('gcc',*objs,'-o',tmp/name,subsystem,'-lws2_32','-lbcrypt','-lcrypt32','-lcabinet','-lsynchronization','-ldwmapi','-lgdi32','-luser32','-lcomdlg32',*aliases)
+  run('gcc',*objs,'-o',tmp/name,subsystem,'-lws2_32','-lbcrypt','-lcrypt32','-lcabinet','-lsynchronization','-ladvapi32','-ldwmapi','-lgdi32','-luser32','-lcomdlg32',*aliases)
   (tmp/name).replace(out/name)
  import hashlib
  fixture=bytes.fromhex((src/'demo.hex').read_text(encoding='ascii'))

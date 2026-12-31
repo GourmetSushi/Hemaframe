@@ -13,19 +13,23 @@ try:
  origin=wt.POINT();assert u.ClientToScreen(h,c.byref(origin))
  def hit(hwnd,x,y):return c.c_ssize_t(send(hwnd,0x84,0,((y&65535)<<16)|(x&65535))).value
  child=windows(h)[0];x,y=origin.x+220,origin.y+25
- results=[hit(child,x,y),hit(h,x,y),hit(h,r.left+235,origin.y-15),hit(h,r.right-27,origin.y-15)]
- print('bitmap, workspace, caption, X:',results,'enabled',u.IsWindowEnabled(h))
- if '--route' in sys.argv:
-  assert u.SetWindowPos(h,c.c_void_p(-1),0,0,0,0,0x13);time.sleep(.25)
-  for a,b in [(x,y),(r.right-27,origin.y-15)]:
-   target=u.WindowFromPoint(wt.POINT(a,b))
-   assert target==h,(target,h)
-  print('Windows routes workspace and X to the main window')
+ client=wt.RECT();assert u.GetClientRect(h,c.byref(client))
+ # The native resize frame remains, but there must be no second caption.
+ assert 0 <= origin.y-r.top < u.GetSystemMetrics(4), (origin.y,r.top)
+ assert hit(child,x,y)==-1 and hit(h,x,y)==1
+ assert hit(h,r.left+1,r.top+100)==10
+ def press(offset):
+  assert u.GetClientRect(h,c.byref(client))
+  pos=client.right-offset+(24<<16)
+  for msg in (513,514):assert u.PostMessageW(h,msg,int(msg==513),pos)
  if '--sync' in sys.argv:send(h,16,0,0)
- else:assert u.PostMessageW(h,0x112,0xf060,0)
- try:p.wait(timeout=2)
- except subprocess.TimeoutExpired:print('system close hung; window still exists:',u.IsWindow(h))
- assert results==[-1,1,2,20] and p.poll()==0,(results,p.poll())
+ else:
+  press(66);wait(lambda:u.IsZoomed(h));time.sleep(.25)
+  press(66);wait(lambda:not u.IsZoomed(h));time.sleep(.25)
+  press(110);wait(lambda:u.IsIconic(h));u.ShowWindow(h,9);wait(lambda:not u.IsIconic(h));time.sleep(.25)
+  press(22)
+ assert p.wait(timeout=4)==0
+ print('PASS single caption, edge resize, transparency and', 'sync close' if '--sync' in sys.argv else 'maximize, restore, minimize and client Close')
 finally:
  if p.poll() is None:
   if h and u.IsWindow(h):u.PostMessageW(h,16,0,0)

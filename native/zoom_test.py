@@ -36,16 +36,16 @@ try:
    ImageGrab.grab(bbox=(pt.x,pt.y,pt.x+1500,pt.y+900)).save(sys.argv[sys.argv.index('--screen')+1])
   if scale==200:
    scale=190
-   pixel(760,20,0x461eb8);pixel(21,18,0x8d75ff)
-   click(490,24);pixel(6,10,0xffffff);click(490,24);pixel(6,10,0x281e18)
+   pixel(685,20,0x461eb8);pixel(21,18,0x8d75ff)
+   click(450,24);pixel(6,10,0xffffff);click(450,24);pixel(6,10,0x281e18)
    print('PASS 200% request capped to 190% narrow layout');continue
-  pixel(860,20,0x461eb8);pixel(21,18,0x8d75ff)
-  click(590,24);pixel(6,10,0xffffff);click(590,24);pixel(6,10,0x281e18)
+  pixel(785,20,0x461eb8);pixel(21,18,0x8d75ff)
+  click(550,24);pixel(6,10,0xffffff);click(550,24);pixel(6,10,0x281e18)
   click(447+2*27,358+4*24+6);pixel(16,358+3*30+7,0x362541)
   click(447+4*27,358+4*24+6);pixel(16,358+4*30+7,0x362541)
   print('PASS visible scale, theme hit and TCP byte-to-field',scale)
  send(260,121);send(256,121);resize(917,554);scale=101
- pixel(770,20,0x461eb8)
+ pixel(690,20,0x461eb8)
  print('PASS fit cap')
 finally:
  if hwnd:u.PostMessageW(hwnd,16,0,0)
