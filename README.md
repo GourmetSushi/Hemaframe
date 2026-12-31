@@ -1,12 +1,26 @@
 # Hemaframe
 
-**Follow a TCP conversation without hiding the traffic around it.** Hemaframe is a local Windows packet analyzer. Its native desktop, capture pipeline, CLI and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
+**Follow a TCP conversation without hiding the packets around it.** Hemaframe is a Windows packet analyzer with a native desktop, CLI and optional read-only MCP server written in [Blood](https://github.com/anomalyco/blood). Start with the included trace. Offline analysis needs no driver, browser, Wireshark installation or AI service.
 
-[Release history](CHANGELOG.md) · [Performance measurements](PERFORMANCE.md) · [Protocol and filter reference](core/README.md) · [Build from source](native/README.md#developer-checks)
+## Download for Windows x64
 
-**[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.21) · [Build and tests](native/README.md)
+**[Download the native preview · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.21) · [Preview guide](https://github.com/GourmetSushi/Hemaframe/blob/v0.5.0-alpha.21/native/README.md)
 
-**0.5.0-alpha.21 is unsigned and intended for trusted lab captures.** Extract the whole ZIP and open `Hemaframe.exe`. The built-in trace works offline. No Wireshark, browser, Node.js or driver is needed to inspect it.
+The native preview **v0.5.0-alpha.21** is unsigned. Use trusted lab captures only. Extract the entire ZIP into a new folder and open **Hemaframe.exe**. The demo opens automatically. Nothing starts recording on launch. Install [Npcap](https://npcap.com/#download) separately only if you need live capture.
+
+<details>
+<summary>Verify the ZIP or choose a different build</summary>
+
+From the download directory, run this in PowerShell and compare the result with the SHA-256 link above. If they differ, do not open the archive. A matching hash checks the download, not the identity of the publisher.
+
+```powershell
+Get-FileHash .\Hemaframe-native-windows-x64.zip -Algorithm SHA256
+```
+
+- **GitHub Latest** points to [v0.3.0](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.3.0), the older WinForms workbench. It is not the native preview pictured below.
+- **Development builds** include adjustable panes, saved layouts and draft filter checks that are not in alpha.21. Sign in to GitHub, open a [successful push to main](https://github.com/GourmetSushi/Hemaframe/actions/workflows/check.yml?query=branch%3Amain+event%3Apush+is%3Asuccess) and download `native-windows-x64` under Artifacts. Extract the outer archive and compare the inner ZIP with the digest in the run summary. New builds are retained for 14 days. These are test builds, not releases. [Development guide](native/README.md) · [Changelog](CHANGELOG.md)
+
+</details>
 
 ![Frame 6 in the native desktop: destination port 80 selected alongside bytes 00 50](native/workspace.png)
 
@@ -18,11 +32,13 @@ Select frame 6 and click **Pin TCP**. Select frame 1, then click **Next**. You j
 2. **F4** opens your current trace. **F3** takes a baseline and shows frames from TCP or UDP conversations absent from it. This compares bidirectional tuples, not content changes. A changed port counts as a new conversation. Check the excluded-frame warning before drawing conclusions.
 3. For an agent, run `hemaframe-cli.exe --mcp demo.pcap` through a trusted stdio client. Ask for matching frame IDs with `filter_frames`, then verify one with `frame_evidence`. The client cannot start capture, choose another file or retrieve raw payloads. Filter answers can still reveal sensitive metadata.
 
-### Query the same frames from the command line
+### Inspect the evidence
 
 Press **F1** offline after filtering or comparing. Switch between conversations, IP endpoints, protocol layers and traffic per second. Enter jumps to the first supporting frame. [Statistics semantics and limits](native/README.md#statistics).
 
 Press **Insert** to read [packet comments](native/README.md#packet-comments). For protocol examples, see [DNS](native/README.md#dns-metadata), [TLS](native/README.md#tls-record-and-hello-metadata), [QUIC](native/README.md#quic-v1-long-headers) and [ICMPv6](native/README.md#icmpv6).
+
+### Query the same frames from the command line
 
 Export selected fields from SYN packets:
 
@@ -48,7 +64,9 @@ Each saved packet adds one index entry. Changing a display filter checks indexed
 
 By default live sessions stop at 100,000 packets or 64 MiB. Offline indexing holds up to 250,000 records. [Persistent index](native/README.md#persistent-index): offline F7 saves a local sidecar, F11 reopens the original through it. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
 
-[Ranked parity tests](PARITY.md) · [Native guide](native/README.md) · [Apache-2.0](LICENSE) · [Stable releases](https://github.com/GourmetSushi/Hemaframe/releases/latest)
+## Development
+
+[Build and test](native/README.md#developer-checks) · [Protocol and filter reference](core/README.md) · [Performance](PERFORMANCE.md) · [Parity tests](PARITY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE)
 
 <details>
 <summary>Earlier 0.4 beta and 0.3 stable: WinForms, web comparison and JavaScript MCP</summary>
