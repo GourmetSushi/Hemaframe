@@ -161,7 +161,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     if p.layout {
         box(dc,0,0,w,54,pane)
         label(dc,bold,24,15,w-190,text,"Workspace layout")
-        label(dc,body,24,72,w-48,muted,"Choose a preset or drag the dividers in the packet view.")
+        label(dc,body,24,72,w-48,muted,"Left / Right resize fields. Up / Down resize the packet list. Esc returns to packets.")
         let choices=["Balanced","Packet list","Wide fields","Byte inspection","Save as default","Back to packets"]
         for i in 0..6 {
             let id=40+i.to_i32()

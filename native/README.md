@@ -1,6 +1,6 @@
 # Hemaframe native Windows engineering build
 
-**Workspace:** Drag the horizontal grip to resize the packet list or the vertical grip to resize the fields and bytes. Choose Layout (Ctrl+L) for Balanced, Packet list, Wide fields or Byte inspection. Select a preset with 1–4. Reopen Layout and choose Save as default (S) to keep the sizing for your Windows account. Only this explicit action writes one DWORD (`HKCU\Software\Hemaframe\LayoutV1`). Save Balanced to restore defaults. Sizes are constrained to keep both inspectors usable.
+**Workspace:** Drag the horizontal grip to resize the packet list or the vertical grip to resize the fields and bytes. Choose Layout (Ctrl+L) for Balanced, Packet list, Wide fields or Byte inspection. Select a preset with 1–4. For precise adjustments in Layout, use Left/Right for field width and Up/Down for packet list height. Esc returns to packets with the changes applied. Reopen Layout and choose Save as default (S) to keep the sizing for your Windows account. Only this explicit action writes one DWORD (`HKCU\Software\Hemaframe\LayoutV1`). Save Balanced to restore defaults. Sizes are constrained to keep both inspectors usable.
 
 **Window controls:** Drag the logo or empty header space to move the window. Double-click there to maximize or restore. The title controls share the toolbar; use Alt+F4 to close from the keyboard. Native Snap Layout hover over the custom maximize button is not provided.
 

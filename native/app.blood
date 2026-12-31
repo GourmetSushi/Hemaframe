@@ -207,9 +207,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         if msg==514 || msg==512 && p.pressed>=34 {
             let id=p.pressed
             if id>=34 && w>=900 && h>=540 {
-                if id==34 {p.rows_ratio=(bound_px(py,234,h-267)*1000+h/2)/h}
-                if id==35 {p.columns=(bound_px(px,350,w-435)*1000+w/2)/w}
-                p.page=0;dirty=true
+                resize_pane(mut p,id,px,py,w,h);dirty=true
             }
             if msg==514 && id!=0 {
                 p.pressed=0;p.hot=0;let _release=Win.ungrab();dirty=true
@@ -275,6 +273,12 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             }
         }
         if p.layout {
+            if msg==256 && key>=37 && key<=40 {
+                let x=field_edge(p,w)+if key==37 {-16} else {16}
+                let y=list_edge(p,h)+if key==38 {-28} else {28}
+                resize_pane(mut p,if key==37 || key==39 {35} else {34},x,y,w,h)
+                dirty=true;continue
+            }
             if msg==513 || msg==256 {
                 let id=if msg==513 {action_at(p,px,py,w,h)} else if key>=49 && key<=52 {key.to_i32()-9} else if key==27 {45} else if key==83 {44} else {0}
                 if id>=40 && id<=43 {choose_layout(mut p,id)}

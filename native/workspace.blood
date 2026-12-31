@@ -8,6 +8,13 @@ fn list_edge(p:Panel,h:i32) -> i32 {
     if p.rows_ratio==0 || h<540 {return h-289}
     bound_px((h*p.rows_ratio+500)/1000,234,h-267)
 }
+// Shared bounds and rounding for drag and keyboard input.
+fn resize_pane(mut p:Panel,id:i32,x:i32,y:i32,w:i32,h:i32) {
+    if w<900 || h<540 {return}
+    if id==34 {p.rows_ratio=(bound_px(y,234,h-267)*1000+h/2)/h}
+    if id==35 {p.columns=(bound_px(x,350,w-435)*1000+w/2)/w}
+    p.page=0
+}
 fn byte_lines(p:Panel,h:i32) -> u64 {
     if h<540 {return 1}
     ((h-list_edge(p,h)-90)/24).to_u64()
