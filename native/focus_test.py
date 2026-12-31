@@ -56,21 +56,27 @@ try:
  assert u.GetDpiForWindow(h)==96 and w>=900
  def send(m,k=0,v=0):assert u.PostMessageW(h,m,k,v)
  def mouse(x,y,m=513):send(m,int(m==513),x+(y<<16))
- def pixel(x,y):
+ def pixel(x,y,move=None):
   dc=u.GetDC(h);assert dc
   mem=g.CreateCompatibleDC(dc);bmp=g.CreateCompatibleBitmap(dc,w,r.bottom);old=g.SelectObject(mem,bmp)
   try:
+   if move:mouse(*move,512)
    assert u.PrintWindow(h,mem,3)
    return g.GetPixel(mem,x,y)
   finally:g.SelectObject(mem,old);g.DeleteObject(bmp);g.DeleteDC(mem);u.ReleaseDC(h,dc)
- def snapshot(name="workspace.png"):
+ def snapshot(name="workspace.png",hover=False):
   # Only the private desktop's synthetic demo client, never the input screen.
   import zlib
   height=r.bottom
   dc=u.GetDC(h);mem=g.CreateCompatibleDC(dc);bmp=g.CreateCompatibleBitmap(dc,w,height)
   old=g.SelectObject(mem,bmp)
   try:
-   assert u.PrintWindow(h,mem,3)
+   if hover:
+    for attempt in range(48):
+     mouse(455,25,512);assert u.PrintWindow(h,mem,3)
+     if g.GetPixel(mem,363,12)==0x564632:break
+    else:raise AssertionError('Compare hover missing from rendered bitmap')
+   else:assert u.PrintWindow(h,mem,3)
    g.SelectObject(mem,old)
    info=struct.pack('<IiiHH6I',40,w,-height,1,32,0,0,0,0,0,0)
    pixels=c.create_string_buffer(w*height*4)
@@ -135,13 +141,19 @@ try:
   print('PASS two interleaved streams, reverse path, wrap, excluded/empty views, unpin, file reset');sys.exit(0)
  # The same full rectangle must paint and accept input, including at its edges.
  def over(x,y,px,py,color):
-  mouse(x,y,512);wait(lambda:pixel(px,py)==color)
+  # On a non-input desktop TME_LEAVE immediately queues a leave. Sample the
+  # actual painted frame synchronously, not the idle frame 40ms later.
+  colors=set()
+  for attempt in range(48):
+   actual=pixel(px,py,(x,y));colors.add(hex(actual))
+   if actual==color:return
+  raise AssertionError((x,y,px,py,hex(color),colors,text(h)))
  for left,right in [(160,256),(260,356),(360,464),(w-431,w-340),(w-335,w-259),(w-254,w-150)]:
   over(left,10,left+1,11,0x564632)
   over(right-1,43,right-2,42,0x564632)
   over(right,43,right-2,42,0x281e18)
  over(455,25,363,12,0x564632)
- if os.getenv('HF_DEMO_PNG'):snapshot('compare-hover.png')
+ if os.getenv('HF_DEMO_PNG'):snapshot('compare-hover.png',True)
  send(675);wait(lambda:pixel(363,12)==0x281e18)
  over(w-100,5,w-140,14,0x461eb8)
  over(w-100,24,w-140,14,0x582bd3)
