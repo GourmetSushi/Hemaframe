@@ -1,5 +1,7 @@
 # Regression notes
 
+- Hit-test only complete painted packet slots, not the spare pixels above a divider. The six 30-pixel fields are independent of the variable number of 24-pixel byte rows. Check the bottom of field six with the shortest inspector.
+
 - Decode captured pointer coordinates before scaling. At 200%, an unsigned -1 became 32767 and moved a divider to the far edge. Test both axes at the actual scaled client size.
 
 - Compare drew 90 pixels of text five pixels inside a 79-pixel hover target. Capture accepted clicks above and below its fill. Derive the label, fill and hit test from the same half-open bounds. Test edges, gaps and exit separately: on a non-input desktop TrackMouseEvent can queue an immediate leave after a posted move.

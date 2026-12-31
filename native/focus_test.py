@@ -180,6 +180,17 @@ try:
  assert pixel(425,r.bottom-160)==0x443830
  drag(570,r.bottom-289,570,r.bottom-340)
  assert pixel(20,r.bottom-340)==0x443830
+ # Seven byte rows must not truncate the independent sixth field target.
+ edge=r.bottom-267
+ drag(570,r.bottom-340,570,edge)
+ mouse(75,edge+60);wait(lambda:pixel(14,edge+54)==0x362541)
+ mouse(75,edge+220);wait(lambda:pixel(14,edge+206)==0x362541)
+ select(1);drag(570,edge,570,246)
+ assert pixel(1,160)==0x8d75ff
+ mouse(80,239);time.sleep(.25)
+ assert pixel(1,160)==0x8d75ff,'partial row selected a hidden frame'
+ mouse(80,230);wait(lambda:pixel(1,215)==0x8d75ff)
+ print('PASS sixth field, blank row gutter and last complete packet')
  mouse(w-249,25);wait(lambda:'Workspace layout' in text(h))
  mouse(90,134);wait(lambda:'Balanced' in text(h));time.sleep(.25)
  assert pixel(355,r.bottom-160)==0x443830 and pixel(20,r.bottom-289)==0x443830

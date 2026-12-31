@@ -546,15 +546,15 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if msg==256 && key==38 || msg==522 && key/65536%65536<32768 {if b.selected>0 {b.selected-=1}}
             if msg==256 && key==40 || msg==522 && key/65536%65536>=32768 {if b.selected+1<b.visible.len() {b.selected+=1}}
             let edge=list_edge(p,h)
-            if click && y>=150 && y<edge {
+            if click && x>=0 && x<w && y>=150 && y<150+slots.to_i32()*28 {
                 let row=b.first+((y-150)/28).to_u64()
                 if row<b.visible.len() {b.selected=row}
             }
-            if click && y>=edge+47 && y<edge+47+byte_lines(p,h).to_i32()*24 && b.selected<b.visible.len() {
+            if click && x>=0 && x<w && y>=edge+45 && b.selected<b.visible.len() {
                 let split=field_edge(p,w)
                 let stride=if w-split>=692 {16i32} else {8i32}
-                if x<split && y<edge+227 {p.field=((y-edge-47)/30).to_u64();p.page=0}
-                else if x>=split {
+                if x<split && y<edge+225 {p.field=((y-edge-45)/30).to_u64();p.page=0}
+                else if x>=split && y>=edge+47 && y<edge+47+byte_lines(p,h).to_i32()*24 {
                     let right=split+99+stride*27
                     let col=if x>=right {(x-right)/9} else if x>=split+82 {(x-split-82)/27} else {stride}
                     let at=(p.page+((y-edge-47)/24).to_u64())*stride.to_u64()+col.to_u64()
