@@ -14,7 +14,7 @@ fn byte_lines(p:Panel,h:i32) -> u64 {
 }
 fn layout_box(id:i32) -> Rect {
     let x=if id<44 {24+(id-40)*207} else {24+(id-44)*207}
-    let y=if id<44 {112} else {244}
+    let y=if id<44 {112} else {266}
     Rect {left:x,top:y,right:x+195,bottom:y+42}
 }
 fn choose_layout(mut p:Panel,id:i32) {

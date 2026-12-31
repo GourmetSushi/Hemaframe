@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+- The title controls and packet toolbar now share a single row. Drag the logo or unused space to move the window.
+- Resize the packet list and field inspector by dragging their dividers. Layout offers four presets and opt-in saving of pane sizes only.
+- Navigate stream evidence and PCAPNG comments by mouse or keyboard.
+
 - **Pinned TCP conversations:** Previous and Next reuse the visible matches instead of scanning the packet list each time. The position counts only matches in the current view. [Measurements and tradeoffs](PERFORMANCE.md).
-- Toolbar labels, highlights and click targets now share their bounds. Hover for shortcuts. Windows 11 uses matching caption colors where supported.
+- Toolbar labels, highlights and click targets now share their bounds. Hover for shortcuts.
 - Statistics now supports mouse navigation from endpoint or conversation to the first matching packet.
 - Windows CI checks the portable ZIP outside the checkout, including startup, close, interleaved conversations and a 250,000-frame navigation test.
 

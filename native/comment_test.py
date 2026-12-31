@@ -45,7 +45,15 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as temp:
      wait(lambda:'Frame 2    Comment 1 of 2' in text(hwnd));assert 'first note' not in text(hwnd)
      assert u.PostMessageW(hwnd,256,39,0);wait(lambda:'Frame 2    Comment 2 of 2' in text(hwnd));assert 'second note' not in text(hwnd)
      assert u.PostMessageW(hwnd,256,27,0);wait(lambda:'Back to packets' in text(hwnd))
-     print('PASS desktop comment navigation, title privacy and close')
+     import ctypes as c
+     from ctypes import wintypes as wt
+     rect=wt.RECT();assert u.GetClientRect(hwnd,c.byref(rect))
+     def tap(x):assert u.PostMessageW(hwnd,513,1,x+((rect.bottom-32)<<16))
+     assert u.PostMessageW(hwnd,256,45,0);wait(lambda:'Comment 1 of 2' in text(hwnd))
+     tap(350);wait(lambda:'Comment 2 of 2' in text(hwnd))
+     tap(225);wait(lambda:'Comment 1 of 2' in text(hwnd))
+     tap(62);wait(lambda:'Back to packets' in text(hwnd))
+     print('PASS mouse and keyboard comment navigation, title privacy and close')
     finally:
      if hwnd:u.PostMessageW(hwnd,16,0,0)
      try:assert gui.wait(timeout=5)==0

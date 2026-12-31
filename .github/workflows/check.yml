@@ -69,7 +69,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Pinned stream navigation failed' }
           python native/input_test.py blood-native/Hemaframe.exe --sync
           if ($LASTEXITCODE -ne 0) { throw 'Synchronous close left a process' }
-          python native/comment_test.py blood-native/hemaframe-cli.exe
+          python native/comment_test.py blood-native/hemaframe-cli.exe --desktop
           if ($LASTEXITCODE -ne 0) { throw 'Failed PCAPNG annotation round trip' }
           python core/icmp6_test.py blood-native/hemaframe-cli.exe --cache
           if ($LASTEXITCODE -ne 0) { throw 'Failed cached ICMPv6 metadata' }
@@ -96,6 +96,8 @@ jobs:
           HF_DEMO_PNG: ${{ runner.temp }}/workspace.png
           HF_ROWS: '250000'
         run: python native/portable_test.py build/Hemaframe-native-windows-x64.zip
+      - name: Verify pane settings survive restart
+        run: python native/layout_test.py blood-native/Hemaframe.exe
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
         with:
@@ -113,5 +115,6 @@ jobs:
             ${{ runner.temp }}/statistics.png
             ${{ runner.temp }}/window.png
             ${{ runner.temp }}/layout.png
+            ${{ runner.temp }}/stream.png
           if-no-files-found: error
           retention-days: 5

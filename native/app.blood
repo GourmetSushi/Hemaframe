@@ -161,6 +161,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         let _rect=Win.size(hwnd,mut rect)
         let scale=fitted_scale(p.zoom,Win.dpi(hwnd).to_i32(),rect.right,rect.bottom)
         if pw!=rect.right || ph!=rect.bottom || scale!=p.percent {
+            if rect.right>0 && rect.bottom>0 {p.page=0;p.hot=0}
             pw=rect.right;ph=rect.bottom;p.percent=scale
             w=pw*100/scale;h=ph*100/scale;dirty=true
         }
