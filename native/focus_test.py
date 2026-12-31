@@ -2,9 +2,12 @@
 import ctypes as c, subprocess, sys, time, uuid, tempfile, struct, os
 from ctypes import wintypes as wt
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from desktop_gate import require_desktop
+require_desktop()
 if not __debug__:raise RuntimeError('Assertions required')
 u=c.WinDLL('user32',use_last_error=True)
-if len(sys.argv)!=2 and sys.argv[2:]!=['--interleaved']:raise ValueError('Pass the path to Hemaframe.exe')
+if len(sys.argv)!=2 and sys.argv[2:] not in (['--interleaved'],['--bench']):raise ValueError('Pass the path to Hemaframe.exe')
 class Startup(c.Structure):
  _fields_=[('cb',wt.DWORD),('reserved',wt.LPWSTR),('desktop',wt.LPWSTR),('title',wt.LPWSTR),('dims',wt.DWORD*8),('show',wt.WORD),('count',wt.WORD),('rest',c.c_void_p*4)]
 class Process(c.Structure):
@@ -18,11 +21,11 @@ if not desktop or not u.SetThreadDesktop(desktop):raise c.WinError(c.get_last_er
 buf=c.create_unicode_buffer(128)
 assert u.GetUserObjectInformationW(c.c_void_p(u.GetThreadDesktop(k.GetCurrentThreadId())),2,buf,c.sizeof(buf),None)
 assert buf.value==name
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from ui_probe import attach,text,wait
 u.SetProcessDPIAware();g=c.WinDLL('gdi32');exe=Path(sys.argv[1]).resolve()
 # Derive two interleaved four-frame streams from the packaged synthetic demo only.
-extra='--interleaved' in sys.argv
+bench='--bench' in sys.argv
+extra='--interleaved' in sys.argv or bench
 args=[str(exe)]
 if extra:
  temp=tempfile.TemporaryDirectory();fixture=Path(temp.name)/'streams.pcap'
@@ -34,8 +37,12 @@ if extra:
   offset=50 if j!=3 else 52
   assert record[offset:offset+2]==bytes.fromhex('c003');record[offset+1]=4
   out+=record
+ if bench:
+  total=int(os.getenv('HF_ROWS','131072'));assert 1000<=total<=250000
+  # SYN, many identical ACKs belonging to another stream, SYN/ACK.
+  out=out[:94]+out[374:444]*(total-2)+out[164:234]
  fixture.write_bytes(out);args+=['--open',str(fixture)]
- if os.getenv('HF_TSHARK'):
+ if os.getenv('HF_TSHARK') and not bench:
   streams=subprocess.check_output([os.environ['HF_TSHARK'],'-n','-r',fixture,'-T','fields','-e','tcp.stream'],timeout=10).splitlines()
   assert streams==[b'0',b'1']*4,streams
   print('PASS TShark interleaved stream oracle',streams)
@@ -43,7 +50,7 @@ si=Startup(cb=c.sizeof(Startup),desktop=name);p=Process();h=None
 assert si.desktop==name and si.cb==104
 if not k.CreateProcessW(str(exe),c.create_unicode_buffer(subprocess.list2cmdline(args)),None,None,False,0x08004000,None,str(exe.parent),c.byref(si),c.byref(p)):raise c.WinError(c.get_last_error())
 try:
- h=attach(p);wait(lambda:'8 shown' in text(h));time.sleep(.3)
+ h=attach(p);wait(lambda:(f'{total} shown' if bench else '8 shown') in text(h));time.sleep(.3)
  assert u.SetWindowPos(h,None,0,0,1024,768,0x14);time.sleep(.2)
  r=wt.RECT();assert u.GetClientRect(h,c.byref(r));w=r.right
  assert u.GetDpiForWindow(h)==96 and w>=900
@@ -56,6 +63,27 @@ try:
    assert u.PrintWindow(h,mem,3)
    return g.GetPixel(mem,x,y)
   finally:g.SelectObject(mem,old);g.DeleteObject(bmp);g.DeleteDC(mem);u.ReleaseDC(h,dc)
+ def snapshot():
+  # Only the private desktop's synthetic demo client, never the input screen.
+  import zlib
+  height=r.bottom
+  dc=u.GetDC(h);mem=g.CreateCompatibleDC(dc);bmp=g.CreateCompatibleBitmap(dc,w,height)
+  old=g.SelectObject(mem,bmp)
+  try:
+   assert u.PrintWindow(h,mem,3)
+   g.SelectObject(mem,old)
+   info=struct.pack('<IiiHH6I',40,w,-height,1,32,0,0,0,0,0,0)
+   pixels=c.create_string_buffer(w*height*4)
+   assert g.GetDIBits(mem,bmp,0,height,pixels,info,0)==height
+   raw=pixels.raw;rows=bytearray()
+   for i in range(height):
+    line=raw[i*w*4:(i+1)*w*4];rgb=bytearray(w*3)
+    rgb[::3],rgb[1::3],rgb[2::3]=line[2::4],line[1::4],line[::4]
+    rows.append(0);rows.extend(rgb)
+   def chunk(tag,data):return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
+   png=bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('>IIBBBBB',w,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b'')
+   with open(os.environ['HF_DEMO_PNG'],'xb') as dest:dest.write(png)
+  finally:g.SelectObject(mem,old);g.DeleteObject(bmp);g.DeleteDC(mem);u.ReleaseDC(h,dc)
  def row(i):return 150+(i-1)*28
  def select(i):mouse(96,row(i)+10);time.sleep(.2)
  def peer(i):return pixel(7,row(i)+8)==0xc6d66b
@@ -64,6 +92,26 @@ try:
   if actual!=ids:
    print('colors',[(i,hex(pixel(7,row(i)+8))) for i in range(1,9)])
   assert actual==ids,(actual,ids,text(h));assert '8 shown' in text(h)
+ if bench:
+  import statistics,json
+  def timed(key,expected):
+   start=time.perf_counter();send(256,key)
+   while not text(h).endswith(expected):
+    if time.perf_counter()-start>4:raise AssertionError((expected,text(h)))
+    time.sleep(.001)
+   return round(1000*(time.perf_counter()-start),3)
+  def measure(m,key,expected):
+   t=time.perf_counter();send(m,key)
+   while expected not in text(h):
+    if time.perf_counter()-t>5:raise AssertionError((expected,text(h)))
+    time.sleep(.001)
+   return round(1000*(time.perf_counter()-t),3)
+  select(1);pin_ms=measure(258,16,'Pinned TCP #0')
+  def sample():return [timed(35 if j%2==0 else 36,'Frame '+str(total if j%2==0 else 1)) for j in range(14)]
+  samples=sample()
+  for ch in 'frame.number != 2':send(258,ord(ch))
+  time.sleep(.25);filter_ms=measure(258,13,f'{total-1} shown');select(1);filtered=sample()
+  print(json.dumps({'rows':total,'pin_ms':pin_ms,'filter_ms':filter_ms,'all_ms':samples,'filtered_ms':filtered,'medians':[statistics.median(a[2:]) for a in (samples,filtered)]}));sys.exit(0)
  if extra:
   def selected(i):
    time.sleep(.2);assert pixel(1,row(i)+8)==0x8d75ff,(i,text(h))
@@ -74,6 +122,10 @@ try:
    send(258,27)
    for ch in expr:send(258,ord(ch))
    send(258,13);wait(lambda:f'/    {count} shown' in text(h));time.sleep(.2)
+  apply('frame.number <= 4',4);send(256,35);selected(3);assert '2/2' in text(h) and text(h).endswith('Frame 3'),text(h)
+  apply('frame.number >= 2 && frame.number <= 5',4);send(256,35);selected(2);assert '1/2' in text(h) and text(h).endswith('Frame 3'),text(h)
+  apply('frame.number == 2 || frame.number == 5',2);send(256,35);selected(2);assert '1/1' in text(h) and text(h).endswith('Frame 5')
+  send(256,35);wait(lambda:'No visible' in text(h));selected(2)
   apply('tcp.stream == 1',4);send(256,35);wait(lambda:'No visible' in text(h));assert not any(peer(i) for i in range(1,5))
   apply('udp',0);send(256,35);wait(lambda:'No visible' in text(h))
   send(258,27);time.sleep(.3);select(4);check([1,3,5,7]);mouse(w-111,r.bottom-266);selected(3)
@@ -81,7 +133,9 @@ try:
   send(256,123);check([3,5,7]);pin();mouse(w-280,22);time.sleep(.35);select(1);check([])
   pin();wait(lambda:'Select a TCP packet' in text(h));select(3);check([4,5,6,7,8])
   print('PASS two interleaved streams, reverse path, wrap, excluded/empty views, unpin, file reset');sys.exit(0)
- select(6);check([3,4,5,7,8]);select(2);check([])
+ select(6);check([3,4,5,7,8])
+ if os.getenv("HF_DEMO_PNG"):snapshot()
+ select(2);check([])
  select(3);check([4,5,6,7,8]);mouse(w-260,80);check([]);send(256,123);check([4,5,6,7,8])
  for ch in 'tcp':send(258,ord(ch))
  send(258,13);wait(lambda:'6 shown' in text(h));time.sleep(.2)

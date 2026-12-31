@@ -1,6 +1,8 @@
 # Hemaframe
 
-Find the conversation that changed, then check the bytes that prove it. Hemaframe is a local packet analyzer for Windows. Its native desktop, capture pipeline, CLI, comparison engine and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
+**Follow a TCP conversation without hiding the traffic around it.** Hemaframe is a local Windows packet analyzer. Its native desktop, capture pipeline, CLI and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
+
+[Performance measurements](PERFORMANCE.md) · [Protocol and filter reference](core/README.md) · [Build from source](native/README.md#developer-checks)
 
 **[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.21) · [Build and tests](native/README.md)
 
@@ -10,6 +12,8 @@ Find the conversation that changed, then check the bytes that prove it. Hemafram
 
 ### Try it in the demo
 
+Select frame 6 and click **Pin TCP**. Select frame 1, then click **Next**. You jump back into the pinned stream without removing the DNS packets. [How focus and pinning work](CONTEXT.md).
+
 1. Type `http` and press Enter. Select frame 6, then **Destination port**. The highlighted `00 50` is port 80 in network byte order. Press **F2** to isolate the TCP stream. **Esc** clears the filter. Press F2 twice offline to [reassemble both directions](native/README.md#tcp-evidence), then Enter to inspect the contributing frame.
 2. **F4** opens your current trace. **F3** takes a baseline and shows frames from TCP or UDP conversations absent from it. This compares bidirectional tuples, not content changes. A changed port counts as a new conversation. Check the excluded-frame warning before drawing conclusions.
 3. For an agent, run `hemaframe-cli.exe --mcp demo.pcap` through a trusted stdio client. Ask for matching frame IDs with `filter_frames`, then verify one with `frame_evidence`. The client cannot start capture, choose another file or retrieve raw payloads. Filter answers can still reveal sensitive metadata.
@@ -18,23 +22,9 @@ Find the conversation that changed, then check the bytes that prove it. Hemafram
 
 Press **F1** offline after filtering or comparing. Switch between conversations, IP endpoints, protocol layers and traffic per second. Enter jumps to the first supporting frame. [Statistics semantics and limits](native/README.md#statistics).
 
-Source builds show [packet comments](native/README.md#packet-comments) on demand with Insert. The native CLI adds comments to a new PCAPNG copy. The original stays untouched.
+Press **Insert** to read [packet comments](native/README.md#packet-comments). For protocol examples, see [DNS](native/README.md#dns-metadata), [TLS](native/README.md#tls-record-and-hello-metadata), [QUIC](native/README.md#quic-v1-long-headers) and [ICMPv6](native/README.md#icmpv6).
 
-Alpha.13 adds ICMPv6 Echo and Packet Too Big metadata. Try `icmpv6.mtu < 1500` or select an Echo sequence number to see the bytes.
-
-Alpha.12 adds ARP address filters. Try `arp.opcode == 2` and select Sender IPv4 to highlight its four bytes, even on a tagged frame.
-
-Alpha.11 lets you isolate DHCPv4 Offers with `dhcp.option.dhcp == 2` and match a transaction by its numeric `dhcp.id`.
-
-Alpha.10 identifies QUIC v1 long headers on UDP/443. Try `quic.long.packet_type == 2` for Handshake packets. This checks visible headers only.
-
-Alpha.9 recognizes the cleartext HTTP/2 client preface and initial SETTINGS in one TCP payload. Filter `http2.length > 0` to find initial frames carrying parameters.
-
-Alpha.8 recognizes complete TLS ClientHello and ServerHello envelopes. Use `tls.handshake.type == 1` to isolate client greetings without exporting names or random bytes.
-
-Alpha.7 adds numeric UDP DNS fields. Try `dns.flags.response == 1 && dns.count.answers == 0` on the demo. A zero answer count does not by itself prove a failed lookup.
-
-The [Blood filter library and field export](core/README.md) in alpha.4 support CIDR, sets, port ranges and TCP flag values. A bare TCP flag now tests presence. Use an explicit value for SYN packets:
+Export selected fields from SYN packets:
 
 ```powershell
 .\hemaframe-cli.exe demo.pcap -Y "tcp.flags.syn == 1" -T fields -e frame.number -e ip.src -e tcp.dstport
@@ -52,11 +42,11 @@ Native capture supports Ethernet and loopback in non-promiscuous mode. Install [
 
 Each saved packet adds one index entry. Changing a display filter checks indexed metadata instead of reading the entire file again. Three short loopback runs recorded all 40,000 tagged datagrams per run at roughly 16,000 packets/s. [Raw results, including the earlier loss and reproduction steps](native/README.md#controlled-capture-measurement). This measures a short local burst, not overall speed versus Wireshark.
 
-[Compare the same TCP filter against TShark](native/README.md#same-filter-checked-results), with every matching frame and endpoint checked.
+**84.55 ms versus 1,488.15 ms** for a TCP filter on 131,072 synthetic frames. The Blood CLI and TShark 5.0.1 returned the same 49,152 frame IDs and lengths. TShark performs broader dissection. [Reproduce the comparison, including reduced TShark settings and a case where caching lost](PERFORMANCE.md).
 
-[Segmented recording](native/README.md#segmented-recording-source-builds-after-alpha1) is available in alpha.2. Use F11 during setup for multiple bounded files with no automatic deletion. [The 610-second loopback test](native/README.md#sustained-loopback-results) verified 3,660,000 generated UDP packets across 147 files, with zero reported drops.
+[Segmented recording](native/README.md#segmented-recording-source-builds-after-alpha1) uses multiple files. Use F11 during setup for multiple bounded files with no automatic deletion. [The 610-second loopback test](native/README.md#sustained-loopback-results) verified 3,660,000 generated UDP packets across 147 files, with zero reported drops.
 
-By default live sessions stop at 100,000 packets or 64 MiB. Offline indexing holds up to 250,000 records. [Persistent index](native/README.md#persistent-index) in alpha.3: offline F7 saves a local sidecar, F11 reopens the original through it. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
+By default live sessions stop at 100,000 packets or 64 MiB. Offline indexing holds up to 250,000 records. [Persistent index](native/README.md#persistent-index): offline F7 saves a local sidecar, F11 reopens the original through it. Use local ASCII paths. Wireshark remains the better choice for broad dissection, complex filters, extensive statistics and mature TCP analysis. The native target uses Windows APIs directly. Python and JavaScript remain in build and test tooling, and the earlier mixed-language apps are retained below.
 
 [Ranked parity tests](PARITY.md) · [Native guide](native/README.md) · [Apache-2.0](LICENSE) · [Stable releases](https://github.com/GourmetSushi/Hemaframe/releases/latest)
 

@@ -10,6 +10,7 @@ fn compare(mut current:Book,path:str) -> str needs {std.sys.Fs,std.sys.Stdio} {
         if key!="" {known.insert(key,0)} else {excluded+=1}
     }
     let found=Map.new<str,u64>()
+    current.view_epoch+=1
     current.visible.clear()
     current.selected=0
     current.first=0

@@ -50,6 +50,7 @@ fn packet_time(clock:Clock,ticks:u64) -> str {
 // One row per accepted record. The desktop and metadata service never reparse on a filter change.
 struct Row { f:Frame, offset:u64, size:u64, stamp:str }
 struct Book {
+    view_epoch:u64=0,
     rows:Vec<Row> = [], visible:Vec<u64> = [], terms:Vec<Term> = [], tcp:u64=0, udp:u64=0, bytes:u64=0,
     selected:u64=0, first:u64=0, follow:bool=false, paused:bool=false
 }
@@ -68,6 +69,7 @@ fn refilter(mut b:Book,expr:str) -> bool {
     let terms=Vec.new<Term>()
     if !parse_filter(expr,mut terms) { return false }
     b.terms=move terms
+    b.view_epoch+=1
     b.visible.clear()
     b.paused=false
     b.selected=0

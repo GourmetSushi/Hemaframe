@@ -15,6 +15,8 @@ jobs:
       - run: node check.mjs && node spec.mjs && node build.mjs && git diff --exit-code -- Hemaframe.html
   windows:
     runs-on: windows-2025
+    env:
+      HEMAFRAME_DESKTOP_TESTS: '1'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -88,3 +90,23 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Native read-only MCP with real SDK
         run: node native/mcp.test.mjs blood-native/hemaframe-cli.exe
+      - name: Exercise ZIP outside checkout
+        env:
+          TMPDIR: ${{ runner.temp }}
+          HF_DEMO_PNG: ${{ runner.temp }}/workspace.png
+          HF_ROWS: '250000'
+        run: python native/portable_test.py build/Hemaframe-native-windows-x64.zip
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: native-windows-x64
+          path: build/Hemaframe-native-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 5
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: demo-render
+          path: ${{ runner.temp }}/workspace.png
+          if-no-files-found: error
+          retention-days: 5

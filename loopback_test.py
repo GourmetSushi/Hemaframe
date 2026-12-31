@@ -1,4 +1,6 @@
 """Opt-in driver test. Only locally generated loopback packets on a pair of bound UDP ports."""
+from desktop_gate import require_desktop
+require_desktop()
 import socket,subprocess,sys,tempfile,time,os,secrets
 from pathlib import Path
 if not __debug__ or sys.argv[-1]!='--loopback-only':raise SystemExit('Requires --loopback-only')

@@ -1,4 +1,6 @@
 """Bounded Win32 messages scoped to a single test process."""
+from desktop_gate import require_desktop
+require_desktop()
 import ctypes as c,time
 p=main=None
 u=c.WinDLL('user32'); cb=c.WINFUNCTYPE(c.c_bool,c.c_void_p,c.c_void_p)

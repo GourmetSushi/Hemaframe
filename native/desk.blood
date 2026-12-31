@@ -1,5 +1,5 @@
 struct Panel {
-    hot:i32=0, pin:str="-", context_off:bool=false,
+    hot:i32=0, pin:str="-", pin_rows:Vec<u64> = [], pin_epoch:u64=0, pin_ready:bool=false, context_off:bool=false,
     annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,

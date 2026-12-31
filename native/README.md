@@ -1,10 +1,10 @@
 # Hemaframe native Windows engineering build
 
-**Clicks ignored or X not working?** Extract alpha.19 into a new folder and launch the new Hemaframe.exe. The window now accepts input across the packet view and title bar. Older builds may still respond to Alt+F4.
+**Clicks ignored or X not working?** Extract the current native release into a new folder and launch the new Hemaframe.exe. The window now accepts input across the packet view and title bar. Older builds may still respond to Alt+F4.
 
 **Scale the workspace:** F10 cycles Auto → 125% → 150% → 200% → 100% → Auto. Auto uses system DPI at launch, not per-monitor DPI. The footer shows the actual scale. If the requested zoom would leave less than 900 × 540 logical pixels, enlarge the window or use a lower zoom. This setting lasts for this run.
 
-**Blank window in alpha.14 or .15?** Extract alpha.19 into a fresh directory. It prevents the parent window from painting its title over the packet view. No driver change is required.
+**Blank window in alpha.14 or .15?** Extract the current native release into a fresh directory. It prevents the parent window from painting its title over the packet view. No driver change is required.
 
 First-party application code in this target is Blood. The shell calls Windows directly, not WinForms or WebView2. Npcap is optional and not redistributed. The repository also retains the previous desktop, CLI compatibility path, web viewer and MCP implementation for regression comparison. The build harness and external tests are not Blood.
 
@@ -13,7 +13,7 @@ First-party application code in this target is Blood. The shell calls Windows di
 Extract the ZIP and run Hemaframe.exe. The demo opens without network activity. This development build is unsigned. It is not the public 0.4 beta. Use short, trusted lab traces, local ASCII paths, and do not edit a file while it is open.
 
 - Type a display filter and press Enter. Try `tcp && (http || frame.number >= 8)`. Esc clears. Click a row, then a field or byte. Up/down navigates packets, Page Up/Down pages through the first 16 KiB of bytes. F6 toggles light/dark.
-- **Pin TCP** (Ctrl+P, offline) locks the highlight to a stream while you inspect other traffic. **Prev / Next** (Home / End) wrap across visible packets in that stream without clearing your filter. If none are visible, clear or change the display filter. Unpin returns to automatic focus. Switching files, starting a new recording or disabling focus clears the pin.
+- **Pin TCP** (Ctrl+P, offline) locks the highlight to a stream while you inspect other traffic. **Prev / Next** (Home / End) show the destination position and total (for example, 2/5) and wrap across visible packets in that stream without clearing your filter. If none are visible, clear or change the display filter. Unpin returns to automatic focus. Switching files, starting a new recording or disabling focus clears the pin.
 - **F12 or Focus** highlights other visible packets in the selected TCP stream. The number is the stream ID, not a packet count. Teal ticks mark related rows; the full-height marker is the selected row. A change of selection updates the highlights without changing the display filter. Stream IDs are local to the current file. TCP details show the observed flags, not a connection-state diagnosis.
 - F2 isolates the selected TCP stream. Press it again offline for an ASCII preview. Left/right selects the first row of each direction. Up/down moves one line. Enter jumps to the original frame. Esc returns to the packet table.
 - F3 picks a baseline and shows frames belonging to new bidirectional IP/port/transport tuples. A changed ephemeral port counts as new. F4 opens a saved capture.
@@ -104,6 +104,8 @@ Ask for `filter_frames` with `tcp && (http || frame.number == 8)`. Expect frames
 Session index: up to 250,000 decoded records in memory, optionally persisted. Default live mode: 100,000 packets or 64 MiB. Capture polling, file I/O and drawing share a thread. The index grows by one row per saved record; filters run on metadata, without rereading previous packets. No guarantee of lossless sustained capture. PCAPNG clocks use each interface’s decimal/binary resolution and signed offset. Unrepresentable, pre-epoch or unsupported clocks show no time. Timestamps are displayed in UTC. Full Wireshark filter semantics and high-DPI behavior are not established. CLI protocol support is partial. NTP v3/v4 and uncompressed mDNS questions are heuristic labels. Comparison reports excluded records when it cannot form a TCP or UDP tuple.
 
 ## Developer checks
+
+Run desktop tests on a dedicated Windows runner. Even an isolated desktop starts a process on the same host. The Windows CI job sets `HEMAFRAME_DESKTOP_TESTS=1` explicitly. A local `build/PAUSE_LOCAL_TESTS` file blocks the desktop harness even with that variable set. This guard does not control manual launches, CLI commands or third-party tools.
 
 Windows x64, Blood 0.0.25, LLVM clang and MinGW GCC. In the checkout run `python native/build.py`. Executables appear in `build/blood/`. `python native/core_test.py build/blood/hemaframe-cli.exe`, `python native/desktop_test.py build/blood/Hemaframe.exe` and `node native/mcp.test.mjs build/blood/hemaframe-cli.exe` exercise native code. The last test requires the locked Node SDK. Only on an authorized machine with Npcap: `python native/live_test.py build/blood/Hemaframe.exe` runs a controlled loopback capture with ephemeral UDP endpoints. No physical traffic is needed.
 ## Controlled capture measurement
