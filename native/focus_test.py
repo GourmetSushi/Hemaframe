@@ -202,18 +202,22 @@ try:
  send(256,123);send(258,27);wait(lambda:'8 shown' in text(h));select(6);send(256,117);time.sleep(.3)
  assert pixel(7,row(4)+8)==0x616700;print('PASS selected TCP context, UDP isolation, F12, mouse, filters and light theme')
 
- # Private desktop only: exercise actual 200% client scaling, not a fitted zoom.
- outer=wt.RECT();assert u.GetWindowRect(h,c.byref(outer))
- assert u.SetWindowPos(h,None,0,0,1800+outer.right-outer.left-w,1080+outer.bottom-outer.top-r.bottom,0x14)
- time.sleep(.35);assert u.GetClientRect(h,c.byref(r));w=r.right
- assert (w,r.bottom)==(1800,1080),(w,r.bottom)
+ # Small runners cap windows at desktop size. Use the actual fitted zoom and
+ # choose signed words that also reproduce the old unsigned bug below 200%.
  for _ in range(3):send(256,121);time.sleep(.2)
- assert pixel(710,760)==0xe8e1dc
- drag(710,760,-1,760)
- assert pixel(700,760)==0xe8e1dc,hex(pixel(700,760))
- drag(1140,502,1140,-1)
- assert pixel(40,468)==0xe8e1dc,hex(pixel(40,468))
- print('PASS 200% captured drags past left and top clamp to near edges')
+ pct=min(200,w*100//900,r.bottom*100//540);assert pct>103,pct
+ lw,lh=w*100//pct,r.bottom*100//pct
+ def sx(x):return (x*w+lw-1)//lw
+ def sy(y):return (y*r.bottom+lh-1)//lh
+ def divider(x,y,vertical):
+  return any(pixel(sx(x)+(i if vertical else 0),sy(y)+(0 if vertical else i))==0xe8e1dc for i in range(-2,3))
+ assert divider(355,lh-145,True)
+ drag(sx(355),sy(lh-145),-32760,sy(lh-145))
+ assert divider(350,lh-145,True)
+ drag(sx(570),sy(lh-289),sx(570),-32760)
+ assert divider(20,234,False)
+ print('PASS captured drags past left and top clamp to near edges at fitted zoom',pct)
+
 finally:
  if h:u.PostMessageW(h,16,0,0)
  handle=c.c_void_p(p.process);done=k.WaitForSingleObject(handle,3000)==0
