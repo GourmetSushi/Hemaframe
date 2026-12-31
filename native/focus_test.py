@@ -60,7 +60,7 @@ try:
   dc=u.GetDC(h);assert dc
   mem=g.CreateCompatibleDC(dc);bmp=g.CreateCompatibleBitmap(dc,w,r.bottom);old=g.SelectObject(mem,bmp)
   try:
-   if move:mouse(*move,512)
+   if move:mouse(*move,512);time.sleep(.012)
    assert u.PrintWindow(h,mem,3)
    return g.GetPixel(mem,x,y)
   finally:g.SelectObject(mem,old);g.DeleteObject(bmp);g.DeleteDC(mem);u.ReleaseDC(h,dc)
@@ -72,8 +72,8 @@ try:
   old=g.SelectObject(mem,bmp)
   try:
    if hover:
-    for attempt in range(48):
-     mouse(455,25,512);assert u.PrintWindow(h,mem,3)
+    for attempt in range(8):
+     mouse(455,25,512);time.sleep(.012);assert u.PrintWindow(h,mem,3)
      if g.GetPixel(mem,363,12)==0x564632:break
     else:raise AssertionError('Compare hover missing from rendered bitmap')
    else:assert u.PrintWindow(h,mem,3)
@@ -142,9 +142,9 @@ try:
  # The same full rectangle must paint and accept input, including at its edges.
  def over(x,y,px,py,color):
   # On a non-input desktop TME_LEAVE immediately queues a leave. Sample the
-  # actual painted frame synchronously, not the idle frame 40ms later.
+  # painted frame inside the exit grace period, then check idle separately.
   colors=set()
-  for attempt in range(48):
+  for attempt in range(8):
    actual=pixel(px,py,(x,y));colors.add(hex(actual))
    if actual==color:return
   raise AssertionError((x,y,px,py,hex(color),colors,text(h)))

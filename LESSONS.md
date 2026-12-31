@@ -1,5 +1,7 @@
 # Regression notes
 
+- Compare drew 90 pixels of text five pixels inside a 79-pixel hover target. Capture accepted clicks above and below its fill. Derive the label, fill and hit test from the same half-open bounds. Test edges, gaps and exit separately: on a non-input desktop TrackMouseEvent can queue an immediate leave after a posted move.
+
 - A top-level STATIC window returned HTTRANSPARENT even on Close. Posted clicks and visible pixels both passed. Check native hit testing on the bitmap, parent, title bar and Close. A synchronous WM_CLOSE also destroyed the window while GetMessage waited indefinitely; verify process exit, not just disappearance.
 
 - The top-level STATIC repainted its caption over the bitmap after SetWindowText. PrintWindow could return a correct workspace while the actual screen was gray. Keep WS_CLIPCHILDREN and run `python native/visible_test.py EXE` on an interactive Windows desktop before release (launch, parent repaint, resize, restore).

@@ -147,8 +147,14 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let batches:u64=0
     let hover_dirty=false
     let watching=false
+    let leave_at:u64=0
     let dirty=true
     while Win.exists(hwnd)!=0 {
+        // Absorb brief window exits without delaying movement between targets.
+        if leave_at!=0 && Win.ticks()>=leave_at {
+            leave_at=0
+            if p.hot!=0 {p.hot=0;hover_dirty=true}
+        }
         let rect=Rect {}
         let _rect=Win.size(hwnd,mut rect)
         let scale=fitted_scale(p.zoom,Win.dpi(hwnd).to_i32(),rect.right,rect.bottom)
@@ -172,8 +178,9 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         if msg==16 {break}
         if msg==675 || msg==512 && event.hwnd==hwnd {
             let next:i32=0
-            if msg==675 {watching=false}
-            else if pw>0 && ph>0 {
+            if msg==675 {watching=false;leave_at=Win.ticks()+60;continue}
+            leave_at=0
+            if pw>0 && ph>0 {
                 if !watching {
                     let req=LeaveRequest {target:hwnd}
                     watching=Win.watch_leave(mut req)!=0
