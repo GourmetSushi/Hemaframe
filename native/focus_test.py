@@ -55,7 +55,7 @@ try:
  r=wt.RECT();assert u.GetClientRect(h,c.byref(r));w=r.right
  assert u.GetDpiForWindow(h)==96 and w>=900
  def send(m,k=0,v=0):assert u.PostMessageW(h,m,k,v)
- def mouse(x,y,m=513):send(m,int(m==513),x+(y<<16))
+ def mouse(x,y,m=513):send(m,int(m==513),(x&65535)+((y&65535)<<16))
  def pixel(x,y,move=None):
   dc=u.GetDC(h);assert dc
   mem=g.CreateCompatibleDC(dc);bmp=g.CreateCompatibleBitmap(dc,w,r.bottom);old=g.SelectObject(mem,bmp)
@@ -175,7 +175,7 @@ try:
   snapshot();snapshot('window.png',frame=True)
  # Drag both dividers, check physical location and keyboard reset.
  def drag(x,y,x2,y2):
-  mouse(x,y);send(512,1,x2+(y2<<16));mouse(x2,y2,514);time.sleep(.25)
+  mouse(x,y);send(512,1,(x2&65535)+((y2&65535)<<16));mouse(x2,y2,514);time.sleep(.25)
  drag(355,r.bottom-140,425,r.bottom-140)
  assert pixel(425,r.bottom-160)==0x443830
  drag(570,r.bottom-289,570,r.bottom-340)
@@ -202,6 +202,18 @@ try:
  send(256,123);send(258,27);wait(lambda:'8 shown' in text(h));select(6);send(256,117);time.sleep(.3)
  assert pixel(7,row(4)+8)==0x616700;print('PASS selected TCP context, UDP isolation, F12, mouse, filters and light theme')
 
+ # Private desktop only: exercise actual 200% client scaling, not a fitted zoom.
+ outer=wt.RECT();assert u.GetWindowRect(h,c.byref(outer))
+ assert u.SetWindowPos(h,None,0,0,1800+outer.right-outer.left-w,1080+outer.bottom-outer.top-r.bottom,0x14)
+ time.sleep(.35);assert u.GetClientRect(h,c.byref(r));w=r.right
+ assert (w,r.bottom)==(1800,1080),(w,r.bottom)
+ for _ in range(3):send(256,121);time.sleep(.2)
+ assert pixel(710,760)==0xe8e1dc
+ drag(710,760,-1,760)
+ assert pixel(700,760)==0xe8e1dc,hex(pixel(700,760))
+ drag(1140,502,1140,-1)
+ assert pixel(40,468)==0xe8e1dc,hex(pixel(40,468))
+ print('PASS 200% captured drags past left and top clamp to near edges')
 finally:
  if h:u.PostMessageW(h,16,0,0)
  handle=c.c_void_p(p.process);done=k.WaitForSingleObject(handle,3000)==0

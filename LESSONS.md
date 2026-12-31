@@ -1,5 +1,7 @@
 # Regression notes
 
+- Decode captured pointer coordinates before scaling. At 200%, an unsigned -1 became 32767 and moved a divider to the far edge. Test both axes at the actual scaled client size.
+
 - Compare drew 90 pixels of text five pixels inside a 79-pixel hover target. Capture accepted clicks above and below its fill. Derive the label, fill and hit test from the same half-open bounds. Test edges, gaps and exit separately: on a non-input desktop TrackMouseEvent can queue an immediate leave after a posted move.
 
 - A top-level STATIC window returned HTTRANSPARENT even on Close. Posted clicks and visible pixels both passed. Check native hit testing on the bitmap, parent, title bar and Close. A synchronous WM_CLOSE also destroyed the window while GetMessage waited indefinitely; verify process exit, not just disappearance.

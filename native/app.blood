@@ -63,6 +63,14 @@ fn jump_pin(mut b:Book,mut p:Panel,back:bool) needs {std.sys.Fs} {
     b.selected=pos;b.follow=false;p.page=0;p.field=0
     p.note="TCP #${p.pin}    /    ${rank+1}/$count    /    Frame ${id+1}";bytes_for(mut p,b)
 }
+// Client mouse coordinates are signed 16-bit words. A captured drag can
+// leave the window. Keep negative inputs outside even when -1 / zoom rounds to 0.
+fn pointer_axis(word:u64,logical:i32,physical:i32) -> i32 {
+    let raw=(word%65536).to_i32()
+    let signed_px=if raw>=32768 {raw-65536} else {raw}
+    if physical<=0 || signed_px<0 {return -1}
+    signed_px*logical/physical
+}
 fn fitted_scale(mode:i32,dpi:i32,width:i32,height:i32) -> i32 {
     let wanted=if mode==0 {(dpi*100+48)/96} else if mode==1 {125} else if mode==2 {150} else if mode==3 {200} else {100}
     let cap=if width*540<height*900 {width*100/900} else {height*100/540}
@@ -181,8 +189,8 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         let msg=event.msg
         let key=event.key
         if msg==16 {break}
-        let px=if pw>0 {(event.data%65536).to_i32()*w/pw} else {0}
-        let py=if ph>0 {(event.data/65536%65536).to_i32()*h/ph} else {0}
+        let px=pointer_axis(event.data,w,pw)
+        let py=pointer_axis(event.data/65536,h,ph)
         if p.pressed!=0 && Win.grabbed()!=hwnd {p.pressed=0;dirty=true}
         if msg==513 || msg==515 {
             let hit=action_at(p,px,py,w,h)
@@ -199,8 +207,8 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         if msg==514 || msg==512 && p.pressed>=34 {
             let id=p.pressed
             if id>=34 && w>=900 && h>=540 {
-                if id==34 {p.rows_ratio=(bound_px(if py>32767 {0} else {py},234,h-267)*1000+h/2)/h}
-                if id==35 {p.columns=(bound_px(if px>32767 {0} else {px},350,w-435)*1000+w/2)/w}
+                if id==34 {p.rows_ratio=(bound_px(py,234,h-267)*1000+h/2)/h}
+                if id==35 {p.columns=(bound_px(px,350,w-435)*1000+w/2)/w}
                 p.page=0;dirty=true
             }
             if msg==514 && id!=0 {
@@ -222,7 +230,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                     let req=LeaveRequest {target:hwnd}
                     watching=Win.watch_leave(mut req)!=0
                 }
-                next=action_at(p,(event.data%65536).to_i32()*w/pw,(event.data/65536%65536).to_i32()*h/ph,w,h)
+                next=action_at(p,px,py,w,h)
             }
             if next==34 || next==35 {let _shape=Win.cursor(Win.arrow(0,if next==34 {32645} else {32644}))}
             if next!=p.hot {p.hot=next;hover_dirty=true}
@@ -306,7 +314,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         }
         if p.show_stats {
             if msg==513 && pw>0 && ph>0 {
-                let hit=action_at(p,(event.data%65536).to_i32()*w/pw,(event.data/65536%65536).to_i32()*h/ph,w,h)
+                let hit=action_at(p,px,py,w,h)
                 if hit>=22 && hit<=25 {show_counts(mut p,b,(hit-22).to_u64());dirty=true;continue}
                 if hit>=100 {
                     p.focus_row=stats_first(p,h)+(hit-100).to_u64()
@@ -390,8 +398,8 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             continue
         }
         if msg==256 || msg==522 || msg==513 {
-            let x=if pw>0 {(event.data%65536).to_i32()*w/pw} else {0}
-            let y=if ph>0 {(event.data/65536%65536).to_i32()*h/ph} else {0}
+            let x=px
+            let y=py
             let click=msg==513
             let action=if click {action_at(p,x,y,w,h)} else {0}
             let starting=msg==256 && key==116 || action==7
