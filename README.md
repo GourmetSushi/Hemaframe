@@ -2,7 +2,7 @@
 
 **Follow a TCP conversation without hiding the traffic around it.** Hemaframe is a local Windows packet analyzer. Its native desktop, capture pipeline, CLI and read-only MCP server are written in [Blood](https://github.com/anomalyco/blood).
 
-[Performance measurements](PERFORMANCE.md) · [Protocol and filter reference](core/README.md) · [Build from source](native/README.md#developer-checks)
+[Release history](CHANGELOG.md) · [Performance measurements](PERFORMANCE.md) · [Protocol and filter reference](core/README.md) · [Build from source](native/README.md#developer-checks)
 
 **[Download Windows x64 · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.21) · [Build and tests](native/README.md)
 

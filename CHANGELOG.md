@@ -1,0 +1,19 @@
+# Hemaframe release history
+
+## Unreleased
+
+- **Pinned TCP conversations:** Previous and Next reuse the visible matches instead of scanning the packet list each time. The position counts only matches in the current view. [Measurements and tradeoffs](PERFORMANCE.md).
+- The empty display filter now says **No filter** and suggests a query that matches the bundled demo.
+- Windows CI checks the portable ZIP outside the checkout, including startup, close, interleaved conversations and a 250,000-frame navigation test.
+
+## [0.5.0-alpha.21](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.21) · Native preview
+
+Pin one TCP conversation, inspect unrelated packets, then return to the pinned conversation without losing surrounding traffic. This is an unsigned lab build, separate from the [0.3.0 stable workbench](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.3.0).
+
+[All earlier builds](https://github.com/GourmetSushi/Hemaframe/releases)
+
+## Release policy
+
+Routine changes land as commits on `main`. Identify a development build by its commit, not by the shared `-dev` label. Only published milestones get version tags and release notes. A beta means the intended workflows are ready for wider testing. A release candidate means only blocking fixes are expected.
+
+Before publishing, check the exact commit on Windows and Linux, review the changes, exercise the packaged workflows and record limitations. For capture changes, verify live inspection, stop and reopen with controlled loopback traffic. Publish the tested ZIP and its SHA-256 together. Retest the anonymous download against the original build digest before updating the recommended link. Never move published tags.
