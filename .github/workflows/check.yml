@@ -106,11 +106,16 @@ jobs:
         run: |
           $file = 'Hemaframe-native-windows-x64.zip'
           $hash = (Get-FileHash "build/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $file" | Set-Content build/SHA256SUMS.txt -Encoding ascii
+          "$hash  $file`n" | Set-Content build/SHA256SUMS.txt -Encoding ascii -NoNewline
           "### Windows x64 development build" >> $env:GITHUB_STEP_SUMMARY
           "Commit: $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
           "Download **native-windows-x64**, extract the Actions archive, then verify the inner ZIP before extracting it. Unsigned; use trusted lab data only." >> $env:GITHUB_STEP_SUMMARY
           "SHA-256 of ${file}: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - name: Verify portable checksum with Git Bash
+        if: github.event_name == 'push'
+        working-directory: build
+        shell: bash
+        run: sha256sum -c SHA256SUMS.txt
       - name: Verify pane settings survive restart
         run: python native/layout_test.py blood-native/Hemaframe.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
