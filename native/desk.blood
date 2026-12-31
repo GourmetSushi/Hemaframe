@@ -337,9 +337,9 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     let focus_text=if p.context_off {"Focus off"} else if p.pin!="-" {"Pinned #$stream"} else if active {"Focus #$stream"} else {"Auto focus"}
     tool_label(dc,bold,inspect_rect(18,w,h,p),if active {cyan} else {muted},if p.hot==18 {hover} else if active {if p.light {0xd9efed} else {0x193538}} else {pane},focus_text)
     box(dc,w-359,74,1,24,line);box(dc,w-211,74,1,24,line)
-    let hint=if p.filter_issue==2 {"120 ASCII max. Ctrl+R restores the view."} else if draft {"Empty draft. Enter clears the filter."} else if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Type a filter, then press Enter"}
+    let filter_hint=if p.filter_issue==2 {"120 ASCII max. Ctrl+R restores the view."} else if draft {"Empty draft. Enter clears the filter."} else if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Type a filter, then press Enter"}
     let room=((w-510)/10).to_u64()
-    let shown=if p.filter_issue==2 || p.query=="" {hint} else if p.query.len()>room {let tail=p.query[p.query.len()-room+3..p.query.len()].clone();"...$tail"} else {p.query.clone()}
+    let shown=if p.filter_issue==2 || p.query=="" {filter_hint} else if p.query.len()>room {let tail=p.query[p.query.len()-room+3..p.query.len()].clone();"...$tail"} else {p.query.clone()}
     label(dc,mono,127,74,w-500,if p.filter_issue==2 {accent} else if p.query=="" {muted} else {text},shown)
     if !p.recording {tool_label(dc,bold,inspect_rect(8,w,h,p),cyan,if p.hot==8 {hover} else {pane},"Statistics")}
     tool_label(dc,body,inspect_rect(9,w,h,p),muted,if p.hot==9 {hover} else {pane},"Clear")
