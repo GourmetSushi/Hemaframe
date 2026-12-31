@@ -63,7 +63,7 @@ try:
    assert u.PrintWindow(h,mem,3)
    return g.GetPixel(mem,x,y)
   finally:g.SelectObject(mem,old);g.DeleteObject(bmp);g.DeleteDC(mem);u.ReleaseDC(h,dc)
- def snapshot():
+ def snapshot(name="workspace.png"):
   # Only the private desktop's synthetic demo client, never the input screen.
   import zlib
   height=r.bottom
@@ -82,7 +82,7 @@ try:
     rows.append(0);rows.extend(rgb)
    def chunk(tag,data):return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
    png=bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('>IIBBBBB',w,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b'')
-   with open(os.environ['HF_DEMO_PNG'],'xb') as dest:dest.write(png)
+   with open(Path(os.environ['HF_DEMO_PNG']).with_name(name),'xb') as dest:dest.write(png)
   finally:g.SelectObject(mem,old);g.DeleteObject(bmp);g.DeleteDC(mem);u.ReleaseDC(h,dc)
  def row(i):return 150+(i-1)*28
  def select(i):mouse(96,row(i)+10);time.sleep(.2)
@@ -133,6 +133,25 @@ try:
   send(256,123);check([3,5,7]);pin();mouse(w-280,22);time.sleep(.35);select(1);check([])
   pin();wait(lambda:'Select a TCP packet' in text(h));select(3);check([4,5,6,7,8])
   print('PASS two interleaved streams, reverse path, wrap, excluded/empty views, unpin, file reset');sys.exit(0)
+ # The same full rectangle must paint and accept input, including at its edges.
+ def over(x,y,px,py,color):
+  mouse(x,y,512);wait(lambda:pixel(px,py)==color)
+ for left,right in [(160,256),(260,356),(360,464),(w-431,w-340),(w-335,w-259),(w-254,w-150)]:
+  over(left,10,left+1,11,0x564632)
+  over(right-1,43,right-2,42,0x564632)
+  over(right,43,right-2,42,0x281e18)
+ over(455,25,363,12,0x564632)
+ if os.getenv('HF_DEMO_PNG'):snapshot('compare-hover.png')
+ send(675);wait(lambda:pixel(363,12)==0x281e18)
+ over(w-100,5,w-140,14,0x461eb8)
+ over(w-100,24,w-140,14,0x582bd3)
+ mouse(w-150,85);wait(lambda:'Conversations' in text(h))
+ mouse(230,28);wait(lambda:'IP endpoints' in text(h))
+ mouse(45,189);wait(lambda:pixel(14,180)==0x362541)
+ if os.getenv('HF_DEMO_PNG'):snapshot('statistics.png')
+ mouse(w-100,r.bottom-35);wait(lambda:'Evidence frame' in text(h))
+ send(256,112);wait(lambda:'Conversations' in text(h));mouse(54,r.bottom-35);wait(lambda:'Back to packets' in text(h))
+ print('PASS toolbar edges, gaps, leave, capture bounds and mouse-only evidence navigation')
  select(6);check([3,4,5,7,8])
  if os.getenv("HF_DEMO_PNG"):snapshot()
  select(2);check([])

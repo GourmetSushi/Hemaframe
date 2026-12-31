@@ -35,9 +35,45 @@ fn showtime(stamp:str) -> str {
     "${sec/3600%24}:${mm[1..3]}:${ss[1..3]}.${ms[1..4]}"
 }
 // All coordinates are logical pixels after the inverse F10 transform.
+// Half-open client rectangles shared by drawing, hover and click routing.
+fn tool_rect(id:i32,w:i32) -> Rect {
+    let lefts=[160i32,260,360,w-431,w-335,w-254,w-144]
+    let widths=[96i32,96,104,91,76,104,126]
+    let i=(id-1).to_u64()
+    Rect {left:lefts[i],top:10,right:lefts[i]+widths[i],bottom:44}
+}
+fn stats_rect(id:i32,w:i32,h:i32) -> Rect {
+    if id==26 {return Rect {left:18,top:h-52,right:166,bottom:h-16}}
+    if id==27 {return Rect {left:w-232,top:h-52,right:w-18,bottom:h-16}}
+    let x=16+(id-22)*181
+    Rect {left:x,top:9,right:x+177,bottom:45}
+}
+fn inside_tool(r:Rect,x:i32,y:i32) -> bool {x>=r.left && x<r.right && y>=r.top && y<r.bottom}
+fn tool_label(dc:u64,font:u64,r:Rect,ink:u32,fill:u32,value:str) needs {Win} {
+    box(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,fill)
+    let _f=Win.select(dc,font)
+    let _c=Win.color(dc,rgb(ink))
+    let bounds=Rect {left:r.left+4,top:r.top,right:r.right-4,bottom:r.bottom}
+    let _n=Win.draw(dc,std.bytes.of_str(value),value.len().to_i32(),mut bounds,0x8825)
+}
+fn stats_first(p:Panel,h:i32) -> u64 {
+    let limit=((h-221)/27).to_u64()
+    if p.focus_row>=limit {p.focus_row-limit+1} else {0}
+}
 fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
-    if w<900 || h<540 || x<0 || y<0 || x>=w || y>=h || p.note_frame!=0 || p.show_stats || p.preview.active {return 0}
-    if y<54 && x>=w-144 && x<w-18 {return 7}
+    if w<900 || h<540 || x<0 || y<0 || x>=w || y>=h || p.note_frame!=0 || p.preview.active {return 0}
+    if p.show_stats {
+        for i in 0..6 {
+            let id=22+i.to_i32()
+            if inside_tool(stats_rect(id,w,h),x,y) && (id!=27 || !p.stats.evidence.is_empty()) {return id}
+        }
+        if x>=12 && x<w-12 && y>=150 && y<150+((h-221)/27)*27 {
+            let row=(y-150)/27
+            if stats_first(p,h)+row.to_u64()<p.stats.names.len() {return 100+row}
+        }
+        return 0
+    }
+    if inside_tool(tool_rect(7,w),x,y) {return 7}
     if p.setup {
         if y>=120 && y<156 && x>=213 && x<w-33 {return 11}
         if y>=168 && y<202 && x>=214 && x<854 && (x-214)%160<152 {return 12+(x-214)/160}
@@ -45,13 +81,11 @@ fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
         if y>=310 && y<350 && x>=530 && x<726 {return 17}
         return 0
     }
-    if y<54 {
-        if x>=175 && x<280 {return 1}
-        if x>=285 && x<386 {return 2}
-        if x>=390 && x<469 {return 3}
-        if x>=w-431 && x<w-330 {return 4}
-        if !p.recording && x>=w-330 && x<w-250 {return 5}
-        if !p.recording && x>=w-250 && x<w-144 {return 6}
+    if y>=10 && y<44 {
+        for i in 0..6 {
+            let id=i.to_i32()+1
+            if inside_tool(tool_rect(id,w),x,y) && (!p.recording || id<5) {return id}
+        }
     }
     if y>=68 && y<105 {
         if x>=w-359 && x<w-211 {return 18}
@@ -71,18 +105,19 @@ fn hint(p:Panel) -> str {
     if p.hot==20 {return "Previous visible packet in the pinned stream.   Home"}
     if p.hot==21 {return "Next visible packet in the pinned stream.   End"}
     if p.hot==18 {return "Highlight the selected TCP stream without filtering out other packets.   F12"}
-    if p.hot==7 {return if p.recording {"Stop and keep the saved packets."} else {"Choose what to record. Nothing starts yet."}}
-    if p.hot==2 {return "Select a TCP packet to follow its conversation."}
-    if p.hot==3 {return "Find conversations missing from a second file."}
+    if p.hot==7 {return if p.recording {"Stop and keep the saved packets.    F8"} else {"Choose what to record. Nothing starts yet.    F5"}}
+    if p.hot==2 {return "Select a TCP packet to follow its conversation.    F2"}
+    if p.hot==3 {return "Find conversations missing from a second file.    F3"}
     if p.hot==5 {return "Explore eight sample packets. No recording."}
-    if p.hot==6 {return "Inspect a saved PCAP or PCAPNG file."}
+    if p.hot==6 {return "Inspect a saved PCAP or PCAPNG file.    F4"}
     if p.hot==8 {return "See who talked to whom and how much."}
     if p.hot==9 || p.hot==1 {return "Show all packets without changing the file."}
     if p.hot==10 {return "Read notes stored with a PCAPNG packet."}
-    if p.hot==4 {return "Switch between light and dark."}
+    if p.hot==4 {return "Switch between light and dark.    F6"}
     ""
 }
 fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) needs {Win} {
+    let hover:u32=if p.light {0xd4ebeb} else {0x324656}
     let bg:u32=if p.light {0xf3f5f8} else {0x11151d}
     let pane:u32=if p.light {0xffffff} else {0x181e28}
     let line:u32=if p.light {0xdce1e8} else {0x303844}
@@ -112,9 +147,10 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         box(dc,0,0,w,55,pane)
         let modes=["Conversations","IP endpoints","Protocol layers","Traffic per second"]
         for i in 0..4 {
-            let x=22+i.to_i32()*202
-            label(dc,bold,x,15,196,if i==p.mode {text} else {muted},modes[i])
-            if i==p.mode {box(dc,x,51,116,3,accent)}
+            let id=22+i.to_i32()
+            let r=stats_rect(id,w,h)
+            tool_label(dc,bold,r,if i==p.mode || p.hot==id {text} else {muted},if p.hot==id {hover} else {pane},modes[i])
+            if i==p.mode {box(dc,r.left+12,51,153,3,accent)}
         }
         label(dc,body,22,73,w-44,cyan,p.note)
         let hints=["Transport tuple","IP address / both ends","Layer path / inclusive","From frame 1 / occupied bins"]
@@ -124,12 +160,12 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         label(dc,bold,w-220,117,90,muted,"First #")
         label(dc,bold,w-126,117,113,muted,"vs peak")
         let limit=((h-221)/27).to_u64()
-        let first=if p.focus_row>=limit {p.focus_row-limit+1} else {0}
+        let first=stats_first(p,h)
         for j in 0..limit {
             let k=first+j
             if k>=p.stats.names.len() {break}
             let y=151+j.to_i32()*27
-            if k==p.focus_row {box(dc,12,y-1,w-24,27,selected)}
+            if k==p.focus_row {box(dc,12,y-1,w-24,27,selected)} else if p.hot==100+j.to_i32() {box(dc,12,y-1,w-24,27,hover)}
             label(dc,mono,22,y,w-490,text,p.stats.names[k])
             label(dc,mono,w-466,y,100,text,"${p.stats.counts[k]}")
             label(dc,mono,w-360,y,135,text,"${p.stats.sizes[k]}")
@@ -137,7 +173,12 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
             box(dc,w-126,y+8,100,6,line)
             box(dc,w-126,y+8,1+(99*p.stats.counts[k]/p.stats.peak).to_i32(),6,cyan)
         }
-        label(dc,body,22,h-42,w-44,muted,"Left / Right   view      Up / Down   group      Enter   inspect first frame      Esc   return")
+        box(dc,0,h-68,w,1,line)
+        tool_label(dc,body,stats_rect(26,w,h),text,if p.hot==26 {hover} else {pane},"Back to packets")
+        if !p.stats.evidence.is_empty() {
+            label(dc,body,190,h-46,w-440,muted,"Group ${p.focus_row+1} of ${p.stats.names.len()}")
+            tool_label(dc,bold,stats_rect(27,w,h),0xffffff,if p.hot==27 {0xd32b58} else {0xb81e46},"Inspect frame ${p.stats.evidence[p.focus_row]}")
+        }
         return
     }
     if p.preview.active {
@@ -161,24 +202,21 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     }
     box(dc,0,0,w,54,pane)
     box(dc,20,15,5,23,accent);box(dc,34,15,5,23,accent);box(dc,25,24,9,5,accent)
-    label(dc,bold,51,15,135,text,"HEMAFRAME")
-    let hover:u32=if p.light {0xd4ebeb} else {0x324656}
+    label(dc,bold,50,15,108,text,"Hemaframe")
     if !p.setup {
-        let lefts=[175i32,285,390,w-431,w-330,w-250]
-        let widths=[105i32,101,79,101,80,106]
-        for i in 0..6 {if p.hot==i.to_i32()+1 {box(dc,lefts[i],8,widths[i],38,hover)}}
-    box(dc,167,13,1,28,line)
-    label(dc,bold,192,15,78,if p.tab==0 {text} else {muted},"Packets")
-    label(dc,bold,296,15,86,if p.tab==1 {text} else {muted},"Stream F2")
-    label(dc,bold,395,15,if w<935 {72} else {90},if p.tab==2 {text} else {muted},if w<935 {"Compare"} else {"Compare F3"})
-    let tabs=[175i32,285,390]
-    box(dc,tabs[p.tab],51,if p.tab==2 {79} else {100},3,accent)
-    label(dc,body,w-431,15,83,muted,if p.light {"Dark  F6"} else {"Light  F6"})
-    label(dc,bold,w-327,15,78,text,"Demo")
-    label(dc,bold,w-243,15,84,text,"Open  F4")
+        let labels=["Packets","Stream","Compare",if p.light {"Dark"} else {"Light"},"Demo","Open"]
+        box(dc,148,15,1,24,line)
+        for i in 0..6 {
+            let id=i.to_i32()+1
+            let r=tool_rect(id,w)
+            let current=i==p.tab
+            if !p.recording || id<5 {
+                tool_label(dc,if current {bold} else {body},r,if current || p.hot==id || i>=3 {text} else {muted},if p.hot==id {hover} else {pane},labels[i])
+                if current {box(dc,r.left+12,49,r.right-r.left-24,3,accent)}
+            }
+        }
     } else {label(dc,bold,191,15,300,cyan,"Capture setup")}
-    box(dc,w-144,11,126,32,if p.hot==7 {0xd32b58} else {0xb81e46})
-    label(dc,bold,w-123,15,103,0xffffff,if p.recording {"Stop     F8"} else if p.setup {"Start    F5"} else {"Capture  F5"})
+    tool_label(dc,bold,tool_rect(7,w),0xffffff,if p.hot==7 {0xd32b58} else {0xb81e46},if p.recording {"Stop   F8"} else if p.setup {"Start   F5"} else {"Capture"})
     if p.setup {
         label(dc,bold,32,80,w-64,text,"Record packets    /    Choose a connection and what to save. Nothing is recording yet.")
         label(dc,body,32,126,175,muted,"1    Connection")

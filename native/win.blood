@@ -13,7 +13,10 @@
  instance:u64=0, icon:u64=0, cursor:u64=0, background:u64=0, menu:u64=0, name:u64=0
 }
 @repr(C) struct LeaveRequest { size:u32=24, flags:u32=2, target:u64=0, delay:u32=0, padding:u32=0 }
+@repr(C) struct ContrastInfo { size:u32=16, flags:u32=0, scheme:u64=0 }
 extern service Win {
+ fn contrast(action:u32,size:u32,mut info:ContrastInfo,flags:u32) -> i32 = "SystemParametersInfoA";
+ fn chrome(hwnd:u64,attr:u32,mut value:u32,size:u32) -> i32 = "DwmSetWindowAttribute";
  fn watch_leave(mut request:LeaveRequest) -> i32 = "TrackMouseEvent";
  fn current_module(name:u64) -> u64 = "GetModuleHandleW";
  fn loaded(name:std.ffi.CStr) -> u64 = "GetModuleHandleA";
@@ -121,4 +124,16 @@ fn pick_file(hwnd:u64,save:bool) -> str needs {Win,std.Unsafe} {
     let _free=Win.dispose_mem(buf)
     if save && !path.is_empty() && !path.ends_with(".pcap") {return "$path.pcap"}
     path
+}
+// Keep OS non-client handling (Snap, system menu, resize and Close). Unsupported
+// attributes leave the native caption in place. Never override High Contrast.
+fn frame_theme(hwnd:u64,light:bool) needs {Win} {
+    let info=ContrastInfo {}
+    if Win.contrast(66,16,mut info,0)==0 || info.flags%2==1 {return}
+    let dark:u32=if light {0} else {1}
+    let pane=rgb(if light {0xffffff} else {0x181e28})
+    let text=rgb(if light {0x172337} else {0xe6eaf2})
+    let _mode=Win.chrome(hwnd,20,mut dark,4)
+    let _caption=Win.chrome(hwnd,35,mut pane,4)
+    let _ink=Win.chrome(hwnd,36,mut text,4)
 }

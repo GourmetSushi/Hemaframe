@@ -129,7 +129,7 @@ The synthetic input repeats the same eight packets, including timestamps, TCP se
 
 ## Statistics
 
-Press F1 offline. F3 then F1 measures only the packets from new tuples, not all activity in the original file. Left/right changes view; up/down or Home/End selects a group. Enter takes you to its first displayed packet. Esc returns. The CLI equivalent for a filter is `hemaframe-cli.exe --stats demo.pcap flows "tcp"`. Use an empty query argument for all rows. TSV fields: group, observations, captured bytes, first frame number. No raw payload. Addresses are sensitive.
+Click Stats or press F1 offline. Choose a tab, select a row and click Inspect frame to open the packet behind that number. Scroll to change groups. Back to packets keeps your previous selection. F3 then F1 measures only the packets from new tuples, not all activity in the original file. Left/right changes view; up/down or Home/End selects a group. Enter takes you to its first displayed packet. Esc returns. The CLI equivalent for a filter is `hemaframe-cli.exe --stats demo.pcap flows "tcp"`. Use an empty query argument for all rows. TSV fields: group, observations, captured bytes, first frame number. No raw payload. Addresses are sensitive.
 
 - `flows`: bidirectional transport tuples, including reused connections together. Missing transport is a separate bucket.
 - `hosts`: both address occurrences count, even when equal. Missing pairs count once in a separate bucket.

@@ -107,6 +107,9 @@ jobs:
         if: github.event_name == 'push'
         with:
           name: demo-render
-          path: ${{ runner.temp }}/workspace.png
+          path: |
+            ${{ runner.temp }}/workspace.png
+            ${{ runner.temp }}/compare-hover.png
+            ${{ runner.temp }}/statistics.png
           if-no-files-found: error
           retention-days: 5

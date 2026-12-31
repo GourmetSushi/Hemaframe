@@ -122,6 +122,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     // Keep WS_CLIPCHILDREN so caption updates cannot cover the workspace.
     let hwnd=Win.create(0,c"HemaframeDesktop",c"Hemaframe",0x12cf0000,40,32,1320,810,0,0,instance,0)
     if hwnd==0 {return 6}
+    frame_theme(hwnd,false)
     let view=Win.create(0,c"STATIC",c"",0x5800020e,0,0,100,100,hwnd,0,0,0)
     if view==0 {return 6}
     // A sent WM_CLOSE can destroy hwnd inside GetMessage. A thread timer survives
@@ -132,7 +133,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let b=Book {}
     let p=Panel {annotation:Annotation {},stats:Tallies {ids:Map.new<str,u64>()},raw:std.bytes.Bytes.new(),preview:StreamView {}}
     let live=Live {flows:Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()},path:target.clone(),rule:rule.clone()}
-    if target.is_empty() {open_book(mut b,mut p,path,false);if p.guard!=0 && path==demo_path() {p.note="Demo    /    Select a field to locate its bytes."}} else {p.note="Ready: Loopback    $rule"}
+    if target.is_empty() {open_book(mut b,mut p,path,false);if p.guard!=0 && path==demo_path() {p.note="Demo"}} else {p.note="Ready: Loopback    $rule"}
 
     let devices=Vec.new<Adapter>()
     let adapter:u64=0
@@ -231,6 +232,17 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if msg==258 || msg==513 || msg==522 {continue}
         }
         if p.show_stats {
+            if msg==513 && pw>0 && ph>0 {
+                let hit=action_at(p,(event.data%65536).to_i32()*w/pw,(event.data/65536%65536).to_i32()*h/ph,w,h)
+                if hit>=22 && hit<=25 {show_counts(mut p,b,(hit-22).to_u64());dirty=true;continue}
+                if hit>=100 {
+                    p.focus_row=stats_first(p,h)+(hit-100).to_u64()
+                    p.note=stats_note(p,b.visible.len());dirty=true;continue
+                }
+                if hit!=26 && hit!=27 {continue}
+                key=if hit==26 {27} else {13};msg=256
+            }
+            if msg==522 {key=if key/65536%65536<32768 {38} else {40};msg=256}
             if msg==256 {
                 if key==13 && p.stats.evidence.is_empty() {continue}
                 if key==13 || key==27 || key==112 {
@@ -448,7 +460,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if action==1 {
                 p.tab=0;p.query="";p.applied="";let _ok=refilter(mut b,"");bytes_for(mut p,b);p.note="Packets";dirty=true;continue
             }
-            if msg==256 && key==117 || action==4 { p.light=!p.light }
+            if msg==256 && key==117 || action==4 { p.light=!p.light;frame_theme(hwnd,p.light) }
             if live.handle==0 && action==5 {open_book(mut b,mut p,demo_path(),false)}
             if msg==256 && key==38 || msg==522 && key/65536%65536<32768 {if b.selected>0 {b.selected-=1}}
             if msg==256 && key==40 || msg==522 && key/65536%65536>=32768 {if b.selected+1<b.visible.len() {b.selected+=1}}
