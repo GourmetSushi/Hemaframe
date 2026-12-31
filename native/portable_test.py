@@ -25,8 +25,13 @@ with tempfile.TemporaryDirectory(prefix='Hemaframe clean install ') as temp:
             src = root / ('native/README.md' if name == 'START-HERE.txt' else name)
             assert z.read(name).replace(b'\r\n', b'\n') == src.read_bytes().replace(b'\r\n', b'\n')
         z.extractall(folder)
+    # Do not let a runner's toolchains supply missing DLLs or executables.
+    windows = Path(os.environ['SystemRoot'])
+    env = os.environ.copy()
+    env['PATH'] = os.pathsep.join(map(str, (windows / 'System32', windows)))
+    env.pop('HF_TSHARK', None)
     for script, exe, *args in [('core_test.py','hemaframe-cli.exe'), ('input_test.py','Hemaframe.exe','--sync'),
                                ('focus_test.py','Hemaframe.exe'), ('focus_test.py','Hemaframe.exe','--interleaved'),
                                ('focus_test.py','Hemaframe.exe','--bench')]:
-        subprocess.run([sys.executable,root/'native'/script,folder/exe,*args],cwd=folder,check=True,timeout=90)
-print('PASS clean portable ZIP, CLI, shutdown, demo, TCP pin and sparse navigation')
+        subprocess.run([sys.executable,root/'native'/script,folder/exe,*args],cwd=folder,env=env,check=True,timeout=90)
+print('PASS Windows-only PATH, clean portable ZIP, CLI, shutdown, demo, TCP pin and sparse navigation')
