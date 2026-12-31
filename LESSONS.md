@@ -1,5 +1,7 @@
 # Regression notes
 
+- Dropping excess filter characters can leave a valid but unintended prefix. Reject incomplete input until explicit restoration or clearing; test a valid 120-character prefix with an invalid suffix against a different active result.
+
 - A custom pane ratio can match Balanced at one size and differ after zoom. Reset to Balanced explicitly before testing its adaptive geometry.
 
 - Hit-test only complete painted packet slots, not the spare pixels above a divider. The six 30-pixel fields are independent of the variable number of 24-pixel byte rows. Check the bottom of field six with the shortest inspector.

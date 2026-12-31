@@ -17,7 +17,7 @@ fn open_book(mut b:Book,mut p:Panel,path:str,cached:bool) needs {Driver,Win,std.
     unlock(mut p);p.guard=handle
     p.pin="-";p.pin_ready=false;p.pin_rows.clear();b=move next
     p.tab=0;p.applied="";p.path=path.clone()
-    p.query=""
+    p.filter_issue=0;p.query=""
     p.page=0
     p.field=4
     p.note=if cached {"Offline    /    Verified index"} else {"Offline    /    F7 save index    F11 indexed open"}
@@ -247,7 +247,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 let reason=pump(mut live,mut b)
                 if part!=live.part {
                     p.saved=live.current.clone();p.path=live.current.clone();p.page=0;p.field=4;p.raw.clear()
-                    if b.terms.is_empty() && p.applied!="" {if p.query==p.applied {p.query=""};p.tab=0;p.applied=""}
+                    if b.terms.is_empty() && p.applied!="" {if p.query==p.applied {p.filter_issue=0;p.query=""};p.tab=0;p.applied=""}
                     live.refresh=0;dirty=true;bytes_for(mut p,b)
                 }
                 if !reason.is_empty() {
@@ -388,14 +388,29 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
         }
         if msg==258 && key==16 && !p.recording {toggle_pin(mut p,b);dirty=true;continue}
         if msg==258 {
-            if key==13 {
-                if refilter(mut b,p.query) {p.tab=0;p.applied=p.query.clone();p.note="Filter applied";p.page=0;bytes_for(mut p,b)} else {p.note="Invalid filter"}
+            if key==18 {
+                p.query=p.applied.clone();p.filter_issue=0
+                if !p.recording {p.note="Draft discarded"}
             } else if key==27 {
-                p.query="";let _ok=refilter(mut b,"");p.applied="";p.tab=0;p.note="Filter cleared";bytes_for(mut p,b)
-            } else if key==8 && !p.query.is_empty() { p.query=p.query[0..p.query.len()-1].clone() }
-            else if key>=32 && key<=126 && p.query.len()<120 {
-                let ch=try {std.text.from_utf8_slice([key.to_u8()])?} catch {_=>{""}}
-                p.query.push(ch)
+                p.filter_issue=0;p.query="";let _ok=refilter(mut b,"");p.applied="";p.tab=0;p.note="Filter cleared";bytes_for(mut p,b)
+            } else if p.filter_issue==2 {
+                // Ignore subsequent characters until the user explicitly discards
+                // the incomplete expression. Never evaluate a truncated prefix.
+                if !p.recording {p.note="120 ASCII max. Ctrl+R restores."}
+            } else if key==13 {
+                if refilter(mut b,p.query) {p.filter_issue=0;p.tab=0;p.applied=p.query.clone();p.note="Filter applied";p.page=0;bytes_for(mut p,b)}
+                else {p.filter_issue=1;if !p.recording {p.note="Invalid filter. Ctrl+R restores."}}
+            } else if key==8 && !p.query.is_empty() {
+                p.filter_issue=0;p.query=p.query[0..p.query.len()-1].clone()
+                if !p.recording {p.note="Enter applies. Ctrl+R restores."}
+            } else if key>=32 {
+                if key>126 || p.query.len()>=120 {
+                    p.filter_issue=2;if !p.recording {p.note="120 ASCII max. Ctrl+R restores."}
+                } else {
+                    let ch=try {std.text.from_utf8_slice([key.to_u8()])?} catch {_=>{""}}
+                    p.filter_issue=0;p.query.push(ch)
+                    if !p.recording {p.note="Enter applies. Ctrl+R restores."}
+                }
             }
             if live.handle!=0 && (key==13 || key==27) {live.refresh=0}
             dirty=true
@@ -439,7 +454,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 continue
             }
             if action==9 {
-                p.query="";let _ok=refilter(mut b,"");p.applied="";p.tab=0;p.note="Filter cleared";bytes_for(mut p,b)
+                p.filter_issue=0;p.query="";let _ok=refilter(mut b,"");p.applied="";p.tab=0;p.note="Filter cleared";bytes_for(mut p,b)
                 live.refresh=0;dirty=true;continue
             }
             if live.handle==0 && (msg==256 && key==112 || action==8) {
@@ -449,7 +464,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if msg==256 && key==119 || action==7 && live.handle!=0 {
                 if live.handle!=0 {
                     sample_drops(mut live);let closed=shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.recording=false;p.guard=acquire(p.path);bytes_for(mut p,b);p.note=if closed && live.ring {ring_summary(live,"Stopped Ring")} else if closed {"Stopped    ${live.total} saved    $batches batches    F9 to reopen    drops ${live.drops}"} else {"File close failed: verify last PCAP"}
-                    if b.paused { let _ok=refilter(mut b,"");p.query="";p.tab=0;p.applied="";p.page=0;bytes_for(mut p,b) }
+                    if b.paused { let _ok=refilter(mut b,"");p.filter_issue=0;p.query="";p.tab=0;p.applied="";p.page=0;bytes_for(mut p,b) }
                 }
                 dirty=true;continue
             }
@@ -503,7 +518,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 if Win.timer(hwnd,1,10,0)==0 {p.note="Cannot start capture timer";dirty=true;continue}
                 let error=begin(mut live)
                 if error!="" {sample_drops(mut live);let closed=shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.note=if closed {error.clone()} else {"File close failed: verify output"}} else {
-                    unlock(mut p);batches=0;p.setup=false;p.tab=0;p.pin="-";p.pin_ready=false;p.pin_rows.clear();b=Book {follow:true};p.path=live.path.clone();p.saved=live.path.clone();p.recording=true;p.raw.clear();p.page=0;p.query="";p.applied="";p.field=4;p.note="F7 pause    F8 stop"
+                    unlock(mut p);batches=0;p.setup=false;p.tab=0;p.pin="-";p.pin_ready=false;p.pin_rows.clear();b=Book {follow:true};p.path=live.path.clone();p.saved=live.path.clone();p.recording=true;p.raw.clear();p.page=0;p.filter_issue=0;p.query="";p.applied="";p.field=4;p.note="F7 pause    F8 stop"
                 }
                 dirty=true;continue
             }
@@ -519,7 +534,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                     if !baseline.is_empty() {
                         let delta=compare(mut b,baseline)
                         if delta.is_empty() {p.note="Cannot read baseline"} else {
-                            p.tab=2;p.query="";p.applied="";p.page=0;p.note="New conversations   $delta    Esc to leave";bytes_for(mut p,b)
+                            p.tab=2;p.filter_issue=0;p.query="";p.applied="";p.page=0;p.note="New conversations   $delta    Esc to leave";bytes_for(mut p,b)
                         }
                     }
                 }
@@ -536,14 +551,14 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 if b.selected<b.visible.len() {
                     let stream=b.rows[b.visible[b.selected]].f.stream.clone()
                     if stream!="-" {
-                        p.query="tcp.stream == $stream";p.applied=p.query.clone();p.tab=1
+                        p.filter_issue=0;p.query="tcp.stream == $stream";p.applied=p.query.clone();p.tab=1
                         let _ok=refilter(mut b,p.query);p.page=0;bytes_for(mut p,b);p.note="Stream $stream    /    ${b.visible.len()} packets    /    F2 rebuild offline    Esc to leave"
                     } else {p.note="Select a TCP packet first"}
                 }
                 dirty=true;continue
             }
             if action==1 {
-                p.tab=0;p.query="";p.applied="";let _ok=refilter(mut b,"");bytes_for(mut p,b);p.note="Packets";dirty=true;continue
+                p.tab=0;p.filter_issue=0;p.query="";p.applied="";let _ok=refilter(mut b,"");bytes_for(mut p,b);p.note="Packets";dirty=true;continue
             }
             if msg==256 && key==117 || action==4 { p.light=!p.light;frame_theme(hwnd,p.light) }
             if live.handle==0 && action==5 {open_book(mut b,mut p,demo_path(),false)}

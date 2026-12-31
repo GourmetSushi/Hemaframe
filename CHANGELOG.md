@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Display filters now distinguish drafts from applied results. Ctrl+R restores the active expression. Unsupported or overlong input cannot apply a partial filter.
+
 - The title controls and packet toolbar now share a single row. Drag the logo or unused space to move the window.
 - Resize the packet list and field inspector by dragging their dividers. Layout offers four presets and opt-in saving of pane sizes only.
 - Navigate stream evidence and PCAPNG comments by mouse or keyboard.
