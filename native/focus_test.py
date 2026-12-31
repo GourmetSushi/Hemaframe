@@ -221,6 +221,10 @@ try:
  send(256,123);send(258,27);wait(lambda:'8 shown' in text(h));select(6);send(256,117);time.sleep(.3)
  assert pixel(7,row(4)+8)==0x616700;print('PASS selected TCP context, UDP isolation, F12, mouse, filters and light theme')
 
+ # Inverse moves restore pixels at this size, but keep a proportional split.
+ # Start zoom testing from the adaptive Balanced preset, not that custom ratio.
+ send(258,12);wait(lambda:'Workspace layout' in text(h))
+ send(256,49);wait(lambda:'Balanced' in text(h))
  # Small runners cap windows at desktop size. Use the actual fitted zoom and
  # choose signed words that also reproduce the old unsigned bug below 200%.
  for _ in range(3):send(256,121);time.sleep(.2)

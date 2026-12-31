@@ -1,5 +1,7 @@
 # Regression notes
 
+- A custom pane ratio can match Balanced at one size and differ after zoom. Reset to Balanced explicitly before testing its adaptive geometry.
+
 - Hit-test only complete painted packet slots, not the spare pixels above a divider. The six 30-pixel fields are independent of the variable number of 24-pixel byte rows. Check the bottom of field six with the shortest inspector.
 
 - Decode captured pointer coordinates before scaling. At 200%, an unsigned -1 became 32767 and moved a divider to the far edge. Test both axes at the actual scaled client size.
