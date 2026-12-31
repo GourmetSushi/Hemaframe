@@ -111,5 +111,6 @@ jobs:
             ${{ runner.temp }}/workspace.png
             ${{ runner.temp }}/compare-hover.png
             ${{ runner.temp }}/statistics.png
+            ${{ runner.temp }}/window.png
           if-no-files-found: error
           retention-days: 5

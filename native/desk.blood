@@ -42,6 +42,15 @@ fn tool_rect(id:i32,w:i32) -> Rect {
     let i=(id-1).to_u64()
     Rect {left:lefts[i],top:10,right:lefts[i]+widths[i],bottom:44}
 }
+fn inspect_rect(id:i32,w:i32,h:i32) -> Rect {
+    if id==18 {return Rect {left:w-359,top:68,right:w-211,bottom:105}}
+    if id==8 {return Rect {left:w-203,top:68,right:w-112,bottom:105}}
+    if id==9 {return Rect {left:w-112,top:68,right:w-18,bottom:105}}
+    if id==10 {return Rect {left:185,top:h-281,right:345,bottom:h-249}}
+    let x=if id==19 {w-230} else if id==20 {w-154} else {w-83}
+    let width=if id==19 {72} else {67}
+    Rect {left:x,top:h-281,right:x+width,bottom:h-249}
+}
 fn stats_rect(id:i32,w:i32,h:i32) -> Rect {
     if id==26 {return Rect {left:18,top:h-52,right:166,bottom:h-16}}
     if id==27 {return Rect {left:w-232,top:h-52,right:w-18,bottom:h-16}}
@@ -87,17 +96,13 @@ fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
             if inside_tool(tool_rect(id,w),x,y) && (!p.recording || id<5) {return id}
         }
     }
-    if y>=68 && y<105 {
-        if x>=w-359 && x<w-211 {return 18}
-        if !p.recording && x>=w-203 && x<w-112 {return 8}
-        if x>=w-112 && x<w-18 {return 9}
+    let actions=[18i32,8,9,10,19,20,21]
+    for i in 0..7 {
+        let id=actions[i]
+        if p.recording && id!=18 && id!=9 {continue}
+        if id>=20 && p.pin=="-" {continue}
+        if inside_tool(inspect_rect(id,w,h),x,y) {return id}
     }
-    if !p.recording && y>=h-281 && y<h-249 {
-        if x>=w-230 && x<w-158 {return 19}
-        if p.pin!="-" && x>=w-154 && x<w-87 {return 20}
-        if p.pin!="-" && x>=w-83 && x<w-16 {return 21}
-    }
-    if !p.recording && x>=185 && x<345 && y>=h-277 && y<h-253 {return 10}
     0
 }
 fn hint(p:Panel) -> str {
@@ -110,9 +115,10 @@ fn hint(p:Panel) -> str {
     if p.hot==3 {return "Find conversations missing from a second file.    F3"}
     if p.hot==5 {return "Explore eight sample packets. No recording."}
     if p.hot==6 {return "Inspect a saved PCAP or PCAPNG file.    F4"}
-    if p.hot==8 {return "See who talked to whom and how much."}
-    if p.hot==9 || p.hot==1 {return "Show all packets without changing the file."}
-    if p.hot==10 {return "Read notes stored with a PCAPNG packet."}
+    if p.hot==8 {return "Explore conversations, endpoints, protocols and traffic.    F1"}
+    if p.hot==9 {return "Clear the display filter.    Esc"}
+    if p.hot==1 {return "Show all packets without changing the file."}
+    if p.hot==10 {return "Read notes stored with a PCAPNG packet.    Insert"}
     if p.hot==4 {return "Switch between light and dark.    F6"}
     ""
 }
@@ -253,7 +259,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     }
     box(dc,18,68,w-36,37,pane)
     box(dc,18,68,3,37,if p.note=="Invalid filter" {accent} else {cyan})
-    label(dc,bold,33,74,82,cyan,"DISPLAY")
+    label(dc,bold,33,74,90,cyan,"Display filter")
     let stream="-"
     if p.pin!="-" {stream=p.pin.clone()}
     else if !p.context_off && b.selected<b.visible.len() {
@@ -261,14 +267,12 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         if focus.transport=="TCP" && focus.stream!="-" {stream=focus.stream.clone()}
     }
     let active=stream!="-"
-    box(dc,w-359,68,148,37,if p.hot==18 {hover} else if active {if p.light {0xd9efed} else {0x193538}} else {pane})
+    let focus_text=if p.context_off {"Focus off"} else if p.pin!="-" {"Pinned #$stream"} else if active {"Focus #$stream"} else {"Auto focus"}
+    tool_label(dc,bold,inspect_rect(18,w,h),if active {cyan} else {muted},if p.hot==18 {hover} else if active {if p.light {0xd9efed} else {0x193538}} else {pane},focus_text)
     box(dc,w-359,74,1,24,line);box(dc,w-211,74,1,24,line)
-    label(dc,bold,w-345,74,132,if active {cyan} else {muted},if p.context_off {"Focus off   F12"} else if p.pin!="-" {"Pinned #$stream"} else if active {"Focus #$stream   F12"} else {"Auto focus   F12"})
-    label(dc,mono,127,74,w-500,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"No filter   /   Try http + Enter"}} else {p.query.clone()})
-    if p.hot==8 {box(dc,w-203,68,91,37,hover)}
-    if p.hot==9 {box(dc,w-112,68,94,37,hover)}
-    if !p.recording {label(dc,bold,w-203,74,90,cyan,"Stats F1")}
-    label(dc,body,w-112,74,100,muted,"Esc   clear")
+    label(dc,mono,127,74,w-500,if p.query=="" {muted} else {text},if p.query=="" {if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Type a filter, then press Enter"}} else {p.query.clone()})
+    if !p.recording {tool_label(dc,bold,inspect_rect(8,w,h),cyan,if p.hot==8 {hover} else {pane},"Statistics")}
+    tool_label(dc,body,inspect_rect(9,w,h),muted,if p.hot==9 {hover} else {pane},"Clear")
     let bottom=h-289
     box(dc,0,118,w,32,pane)
     let dst=if w<1100 {415} else {476}
@@ -306,18 +310,15 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,split,bottom,1,254,line)
     let caption=if b.selected<b.visible.len() {"FRAME #${b.visible[b.selected]+1}"} else {"PACKET FIELDS"}
     label(dc,bold,22,bottom+12,160,text,caption)
-    if p.hot==10 {box(dc,185,bottom+12,160,24,hover)}
-    if !p.recording {label(dc,bold,185,bottom+12,160,cyan,"Comments   Ins")}
+    if !p.recording {tool_label(dc,bold,inspect_rect(10,w,h),cyan,if p.hot==10 {hover} else {pane},"Comments")}
     label(dc,bold,split+22,bottom+12,130,muted,"HEX   /   ASCII")
     if !p.recording {
         let pinned=p.pin!="-"
         let controls=[if pinned {"Unpin"} else {"Pin TCP"},"Prev","Next"]
-        let edges=[w-230,w-154,w-83]
         for i in 0..3 {
-            let x=edges[i]
+            let id=19+i.to_i32()
             let enabled=i==0 || pinned
-            box(dc,x,bottom+8,if i==0 {72} else {67},32,if p.hot==19+i.to_i32() {hover} else if enabled {line} else {pane})
-            label(dc,bold,x+9,bottom+12,62,if enabled {cyan} else {muted},controls[i])
+            tool_label(dc,bold,inspect_rect(id,w,h),if enabled {cyan} else {muted},if p.hot==id {hover} else if enabled {line} else {pane},controls[i])
         }
     }
     if b.selected<b.visible.len() {

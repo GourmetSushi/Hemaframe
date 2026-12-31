@@ -64,11 +64,14 @@ try:
    assert u.PrintWindow(h,mem,3)
    return g.GetPixel(mem,x,y)
   finally:g.SelectObject(mem,old);g.DeleteObject(bmp);g.DeleteDC(mem);u.ReleaseDC(h,dc)
- def snapshot(name="workspace.png",hover=False):
+ def snapshot(name="workspace.png",hover=False,frame=False):
   # Only the private desktop's synthetic demo client, never the input screen.
   import zlib
-  height=r.bottom
-  dc=u.GetDC(h);mem=g.CreateCompatibleDC(dc);bmp=g.CreateCompatibleBitmap(dc,w,height)
+  width,height=w,r.bottom
+  if frame:
+   outer=wt.RECT();assert u.GetWindowRect(h,c.byref(outer))
+   width,height=outer.right-outer.left,outer.bottom-outer.top
+  dc=u.GetDC(h);mem=g.CreateCompatibleDC(dc);bmp=g.CreateCompatibleBitmap(dc,width,height)
   old=g.SelectObject(mem,bmp)
   try:
    if hover:
@@ -76,18 +79,18 @@ try:
      mouse(455,25,512);time.sleep(.012);assert u.PrintWindow(h,mem,3)
      if g.GetPixel(mem,363,12)==0x564632:break
     else:raise AssertionError('Compare hover missing from rendered bitmap')
-   else:assert u.PrintWindow(h,mem,3)
+   else:assert u.PrintWindow(h,mem,2 if frame else 3)
    g.SelectObject(mem,old)
-   info=struct.pack('<IiiHH6I',40,w,-height,1,32,0,0,0,0,0,0)
-   pixels=c.create_string_buffer(w*height*4)
+   info=struct.pack('<IiiHH6I',40,width,-height,1,32,0,0,0,0,0,0)
+   pixels=c.create_string_buffer(width*height*4)
    assert g.GetDIBits(mem,bmp,0,height,pixels,info,0)==height
    raw=pixels.raw;rows=bytearray()
    for i in range(height):
-    line=raw[i*w*4:(i+1)*w*4];rgb=bytearray(w*3)
+    line=raw[i*width*4:(i+1)*width*4];rgb=bytearray(width*3)
     rgb[::3],rgb[1::3],rgb[2::3]=line[2::4],line[1::4],line[::4]
     rows.append(0);rows.extend(rgb)
    def chunk(tag,data):return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
-   png=bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('>IIBBBBB',w,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b'')
+   png=bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b'')
    with open(Path(os.environ['HF_DEMO_PNG']).with_name(name),'xb') as dest:dest.write(png)
   finally:g.SelectObject(mem,old);g.DeleteObject(bmp);g.DeleteDC(mem);u.ReleaseDC(h,dc)
  def row(i):return 150+(i-1)*28
@@ -157,6 +160,9 @@ try:
  send(675);wait(lambda:pixel(363,12)==0x281e18)
  over(w-100,5,w-140,14,0x461eb8)
  over(w-100,24,w-140,14,0x582bd3)
+ for left,right,y in [(w-359,w-211,68),(w-203,w-112,68),(w-112,w-18,68),(185,345,r.bottom-281),(w-230,w-158,r.bottom-281)]:
+  over(left,y,left+1,y+2,0x564632)
+  over(right-1,y+28,right-2,y+2,0x564632)
  mouse(w-150,85);wait(lambda:'Conversations' in text(h))
  mouse(230,28);wait(lambda:'IP endpoints' in text(h))
  mouse(45,189);wait(lambda:pixel(14,180)==0x362541)
@@ -165,7 +171,8 @@ try:
  send(256,112);wait(lambda:'Conversations' in text(h));mouse(54,r.bottom-35);wait(lambda:'Back to packets' in text(h))
  print('PASS toolbar edges, gaps, leave, capture bounds and mouse-only evidence navigation')
  select(6);check([3,4,5,7,8])
- if os.getenv("HF_DEMO_PNG"):snapshot()
+ if os.getenv("HF_DEMO_PNG"):
+  snapshot();snapshot('window.png',frame=True)
  select(2);check([])
  select(3);check([4,5,6,7,8]);mouse(w-260,80);check([]);send(256,123);check([4,5,6,7,8])
  for ch in 'tcp':send(258,ord(ch))

@@ -3,7 +3,8 @@
 ## Unreleased
 
 - **Pinned TCP conversations:** Previous and Next reuse the visible matches instead of scanning the packet list each time. The position counts only matches in the current view. [Measurements and tradeoffs](PERFORMANCE.md).
-- The empty display filter now says **No filter** and suggests a query that matches the bundled demo.
+- Toolbar labels, highlights and click targets now share their bounds. Hover for shortcuts. Windows 11 uses matching caption colors where supported.
+- Statistics now supports mouse navigation from endpoint or conversation to the first matching packet.
 - Windows CI checks the portable ZIP outside the checkout, including startup, close, interleaved conversations and a 250,000-frame navigation test.
 
 ## [0.5.0-alpha.21](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.21) · Native preview
