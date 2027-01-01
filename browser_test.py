@@ -41,6 +41,9 @@ with tempfile.TemporaryDirectory(
  saveButton.removeEventListener('click',countSave);
  $('expectedHash').value='0'.repeat(64);$('expectedHash').dispatchEvent(new Event('input'));check($('downloadReport').disabled);
  $('expectedHash').value=hash.toUpperCase();$('expectedHash').dispatchEvent(new Event('input'));check(!$('downloadReport').disabled);
+ const mark=document.querySelector('header img');
+ check(mark.naturalWidth>0 && mark.src===document.querySelector('link[rel=icon]').href);
+ check($('paper').querySelector('img').src===mark.src);
  const report=$('paper').textContent;
  check(report.includes('Frame 6')&&report.includes('36–37')&&report.includes('00 50')&&report.includes('80'));
  check(!report.includes(selected.src)&&!report.includes(selected.dst)&&!report.includes('/index'));
@@ -57,6 +60,9 @@ with tempfile.TemporaryDirectory(
  check($('checkCitation').open && $('citationNote').textContent.includes('hidden') && filtered.length===2);
  $('cancelCitation').click();$('filter').value='';filter();$('rows').rows[1].click();
  await follow(batch);check(selected.id===2 && $('citationResults').children.length===2);
+ check($('citationResults').firstChild.textContent.includes('Bytes 36–37') && $('citationResults').lastChild.textContent.includes('Bytes 34–35'));
+ const box=$('citation'), style=getComputedStyle(box);
+ check(parseFloat(style.paddingTop)>=10 && parseFloat(style.paddingLeft)>=12 && box.scrollWidth<=box.clientWidth);
  $('citationResults').firstChild.click();check(selected.id===6 && field[2]===36);
  await follow(batch);$('citationResults').lastChild.click();check(selected.id===2 && field[2]===34);
  for(const invalid of [batch+'1',batch+'\\n'+dns,Array(33).fill(dns).join('\\n')]){

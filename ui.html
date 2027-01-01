@@ -5,8 +5,9 @@
     content="width=device-width,initial-scale=1"
   /><meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
   /><title>Hemaframe · Capture inspector</title>
+  <link rel="icon" type="image/png" href="data:image/png;base64,MARK64">
   <style>
     * {
       box-sizing: border-box;
@@ -40,10 +41,23 @@
       font-size: 19px;
       letter-spacing: -0.6px;
     }
-    svg {
-      color: #ff94a6;
-      margin-right: 4px;
+    #citationTitle { margin:0 0 8px }
+    #checkCitation p { line-height:1.5; margin:12px 0 }
+    #citation, #expectedHash {
+      padding:12px 16px;
+      font:13px/20px Consolas,monospace;
+      border:1px solid #777;
+      color:#161616;
     }
+    #citation { display:block; overflow-wrap:anywhere; min-height:68px }
+    #citation:focus, #expectedHash:focus { outline:2px solid var(--accent); outline-offset:-2px }
+    #citationResults:not(:empty) { margin-top:12px }
+    #citationResults button { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; text-align:left; padding-inline:16px }
+    #citationResults span { font:13px/20px Consolas,monospace }
+    #citationResults:not(:empty) ~ #verifyCitation { display:none }
+    #verifyCitation { background:var(--accent); color:white; border-color:transparent }
+    #verifyCitation:hover { background:#841433 }
+    #verifyCitation:focus-visible { outline-color:white }
     .push {
       margin-left: auto;
     }
@@ -368,16 +382,8 @@
     tr.on td:first-child {box-shadow:inset 4px 0 var(--accent)}
   </style>
   <header>
-    <svg
-      width="34"
-      height="32"
-      viewBox="0 0 34 32"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="3"
-    >
-      <path d="M1 8h18l7 7-7 7H6M6 14h10M6 28h16l10-10" /></svg
-    ><strong>Hemaframe</strong
+    <img width="34" height="34" src="data:image/png;base64,MARK64" alt="">
+    <strong>Hemaframe</strong
     ><button id="demoBtn" class="push">Load demo</button
     ><button id="clear">Clear</button
     ><button id="openBtn" class="primary">Open capture</button
@@ -492,7 +498,7 @@
     <textarea id="citation" rows="5" aria-label="HF1 citations, one per line" placeholder="One HF1 code per line (up to 32)" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;resize:vertical"></textarea>
     <div id="citationResults" style="display:grid;gap:4px;max-height:30vh;overflow:auto"></div>
     <p id="citationNote" role="status"></p>
-    <button id="verifyCitation">Check and show bytes</button> <button id="cancelCitation">Cancel</button>
+    <button id="verifyCitation">Check citations</button> <button id="cancelCitation">Cancel</button>
   </dialog>
   <dialog id="handoff" aria-labelledby="paperTitle" style="width:min(660px,94vw);border:1px solid #777;padding:0">
     <div class="bar"><button id="closeReport">Back to packets</button><button id="downloadReport">Save HTML</button></div>
@@ -882,6 +888,9 @@
       for (const match of matches) {
         const button = document.createElement("button");
         button.textContent = `Frame ${match.p.id} · ${match.name} ${match.value}` + (filtered.includes(match.p)?"":" · hidden");
+        const range = document.createElement("span");
+        range.textContent = `Bytes ${match.a[2]}–${match.a[2]+1}`;
+        button.append(range);
         button.onclick = () => openMatch(match);
         results.append(button);
       }
@@ -955,7 +964,8 @@
         return node;
       };
       paper.style.cssText = "font:15px/1.5 system-ui;color:#24242b;padding:24px;max-width:720px;margin:auto";
-      add("strong", "Hemaframe / Packet references", "color:#a61f44");
+      const brand = add("strong", "Hemaframe / Packet references", "display:flex;align-items:center;gap:10px;color:#a61f44");
+      brand.prepend(document.querySelector("header img").cloneNode());
       add("h1", `${refs.size} saved reference${refs.size===1?'':'s'}`, "font-size:24px;margin:6px 0").id = "paperTitle";
       add("p", "All saved references are included, even when filtered out. Frame numbers start at 1. Byte offsets start at 0 and include both ends. Of packet values, only ports and their two bytes are shared.", "color:#53535c");
       for (const {p,a} of refs.values()) {
@@ -975,7 +985,7 @@
     };
     $("closeReport").onclick = () => $("handoff").close();
     $("downloadReport").onclick = () => {
-      const doc = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'"><title>Hemaframe packet references</title><body>${$("paper").outerHTML}</body><\/html>`;
+      const doc = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';base-uri 'none'">${document.querySelector('link[rel=icon]').outerHTML}<title>Hemaframe packet references</title><body>${$("paper").outerHTML}</body><\/html>`;
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([doc], {type:"text/html"}));
       link.download = "hemaframe-references.html";
