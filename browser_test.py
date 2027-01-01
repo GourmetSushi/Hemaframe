@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(
  check(report.includes('Unsigned report') && $('checkCitation').textContent.includes('not who wrote the report'));
  check(report.includes(citation));$('rows').rows[1].click();
  async function follow(code){$('openCitation').click();$('citation').value=code;await $('verifyCitation').onclick();}
- for(const bad of [citation+'x',citation.replace(hash,'0'.repeat(64)),citation.replace(':36:',':34:'),citation.replace(':80',':81'),citation.replace(':dst:',':src:')]){
+ for(const bad of [citation+'x',citation.replace(':36:',':036:'),citation.replace(':80',':080'),citation.replace(hash,'0'.repeat(64)),citation.replace(':36:',':34:'),citation.replace(':80',':81'),citation.replace(':dst:',':src:')]){
   await follow(bad);check(selected.id===2&&$('checkCitation').open);$('cancelCitation').click();
  }
  $('filter').value='port:53';filter();await follow(citation);check(filtered.length===2&&$('checkCitation').open);$('cancelCitation').click();
