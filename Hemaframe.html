@@ -488,7 +488,7 @@
   </main>
   <dialog id="checkCitation" aria-labelledby="citationTitle" style="width:min(500px,92vw);padding:20px;border:1px solid #777">
     <h2 id="citationTitle">Check a port citation</h2>
-    <p>Paste an HF1 code from a report. The viewer checks the open file, decoded field and port bytes locally. Filters stay in place.</p>
+    <p>Paste an HF1 code from a report. A match confirms the file and port bytes, not who wrote the report. Checks run locally and preserve filters.</p>
     <input id="citation" aria-label="HF1 citation" placeholder="HF1:…" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box">
     <p id="citationNote" role="status"></p>
     <button id="verifyCitation">Check and show bytes</button> <button id="cancelCitation">Cancel</button>
@@ -1385,7 +1385,7 @@ function evidence(current, baseline = null) {
         }
         add("div", `Bytes ${start}–${start+len-1}  /  ${value}`, "font:15px/1.6 monospace");
       }
-      add("p", "Check the arithmetic here. Verifying the packet itself requires the original capture. A port number alone does not identify an application.", "border-left:3px solid #a61f44;padding:10px 14px;background:#f6f5f5");
+      add("p", "Unsigned report. Check the bytes against the original capture. A match does not verify authorship. A port number alone does not identify an application.", "border-left:3px solid #a61f44;padding:10px 14px;background:#f6f5f5");
       $("handoff").showModal();
     };
     $("closeReport").onclick = () => $("handoff").close();
