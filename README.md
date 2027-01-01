@@ -24,7 +24,11 @@ Get-FileHash .\Hemaframe-native-windows-x64.zip -Algorithm SHA256
 
 ![Frame 6 in the native desktop: destination port 80 selected alongside bytes 00 50](native/workspace.png)
 
-### Try it in the demo
+### Did the DNS reply supply the server address?
+
+**On main, after alpha.21:** pin the request in frame 6. Check DNS frame 2, then click **Resume** to see frame 7, even if you inspected other packets on the way. The DNS reply contains zero answers. Can you explain why the HTTP exchange still does not tell us where the address came from? [Try the eight-packet exercise](CONTEXT.md#the-eight-packet-lab).
+
+### Try it in the released preview
 
 Select frame 6 and click **Pin TCP**. Select frame 1, then click **Next**. You jump back into the pinned stream without removing the DNS packets. [How focus and pinning work](CONTEXT.md).
 

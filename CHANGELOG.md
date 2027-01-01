@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Resume** keeps a separate position in a pinned TCP conversation. Check unrelated traffic and press Ctrl+G to advance without stepping through your viewing history.
+
 - Display filters now distinguish drafts from applied results. Ctrl+R restores the active expression. Unsupported or overlong input cannot apply a partial filter.
 
 - The title controls and packet toolbar now share a single row. Drag the logo or unused space to move the window.
