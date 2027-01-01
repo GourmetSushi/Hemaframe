@@ -487,6 +487,11 @@
   </main>
   <dialog id="handoff" aria-labelledby="paperTitle" style="width:min(660px,94vw);border:1px solid #777;padding:0">
     <div class="bar"><button id="closeReport">Back to packets</button><button id="downloadReport">Save HTML</button></div>
+    <div style="padding:12px 24px;color:#333;background:#f4f4f6">
+      <button id="fingerprint">Include capture SHA-256</button>
+      <span id="hashStatus" role="status"></span>
+      <input hidden id="expectedHash" autocomplete="off" spellcheck="false" aria-label="Expected capture SHA-256" placeholder="Paste a SHA-256 to compare (optional)" style="width:100%;box-sizing:border-box;margin-top:8px">
+    </div>
     <div id="paper"></div>
   </dialog>
   <footer>Hemaframe comparison viewer · Local files only · No network requests</footer>
@@ -814,7 +819,50 @@
       }
     };
     const refs = new Map();
+    let captureBytes = null, digest = "", hashRequest = 0;
+    function resetHash() {
+      ++hashRequest;
+      digest = "";
+      $("expectedHash").hidden = true;
+      $("expectedHash").value = "";
+      $("fingerprint").disabled = false;
+      $("fingerprint").textContent = "Include capture SHA-256";
+      $("downloadReport").disabled = false;
+      $("captureHash")?.remove();
+      set("hashStatus", "Optional. Links reports about the same file.");
+    }
+    $("expectedHash").oninput = () => {
+      const expected = $("expectedHash").value.trim().toLowerCase();
+      $("downloadReport").disabled = !digest || (!!expected && expected !== digest);
+      set("hashStatus", !expected ? "Fingerprint included." : !/^[a-f0-9]{64}$/.test(expected) ?
+        "Enter 64 hexadecimal characters." : expected === digest ? "Capture matches." : "Mismatch. Check the capture before saving.");
+    };
+    $("fingerprint").onclick = async () => {
+      if (digest) return resetHash();
+      if (!captureBytes || !$("handoff").open) return;
+      const token = ++hashRequest;
+      $("downloadReport").disabled = $("fingerprint").disabled = true;
+      set("hashStatus", "Calculating locally…");
+      try {
+        const bytes = await crypto.subtle.digest("SHA-256", captureBytes);
+        if (token !== hashRequest || !$("handoff").open) return;
+        digest = Array.from(new Uint8Array(bytes), x=>x.toString(16).padStart(2,"0")).join("");
+        const line = document.createElement("p");
+        line.id = "captureHash";
+        line.style.cssText = "font:14px/1.5 monospace;overflow-wrap:anywhere";
+        line.textContent = `Capture SHA-256: ${digest}`;
+        $("paperTitle").after(line);
+        $("fingerprint").textContent = "Remove fingerprint";
+        $("fingerprint").disabled = $("expectedHash").hidden = false;
+        $("expectedHash").oninput();
+      } catch {
+        if (token !== hashRequest) return;
+        resetHash();
+        set("hashStatus", "SHA-256 unavailable. Saving will omit it.");
+      }
+    };
     $("reportRef").onclick = () => {
+      resetHash();
       if (!refs.size) return;
       const paper = $("paper");
       paper.replaceChildren();
@@ -828,7 +876,7 @@
       paper.style.cssText = "font:15px/1.5 system-ui;color:#24242b;padding:24px;max-width:720px;margin:auto";
       add("strong", "Hemaframe / Packet references", "color:#a61f44");
       add("h1", `${refs.size} saved reference${refs.size===1?'':'s'}`, "font-size:24px;margin:6px 0").id = "paperTitle";
-      add("p", "All saved references are included, even when filtered out. Frame numbers start at 1. Byte offsets start at 0 and include both ends. Only port values and their two bytes are shared.", "color:#53535c");
+      add("p", "All saved references are included, even when filtered out. Frame numbers start at 1. Byte offsets start at 0 and include both ends. Of packet values, only ports and their two bytes are shared.", "color:#53535c");
       for (const {p,a} of refs.values()) {
         const [name,,start,len] = a;
         add("h2", `Frame ${p.id} · ${name}`, "font-size:17px;border-top:1px solid #aaa;padding-top:12px;margin-bottom:4px;break-after:avoid");
@@ -890,13 +938,16 @@
       set("refNote", `Showing frame ${ref.p.id}`);
     };
     function load(data, name) {
+      if ($("handoff").open) $("handoff").close();
+      resetHash();
+      captureBytes = null;
       refs.clear(); refreshRefs();
       all = [];
       flow = "";
       $("filter").value = "";
       set("err", "");
       try {
-        if (data) all = decode(data);
+        if (data) { all = decode(data); captureBytes = data; }
       } catch (e) {
         set("err", e.message);
       }

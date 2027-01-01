@@ -7,7 +7,7 @@ with tempfile.TemporaryDirectory(
     dir=os.getenv("TMPDIR"), ignore_cleanup_errors=True
 ) as t:
     path = Path(t) / "exercise.html"
-    js = """<script>
+    js = """<script>(async()=>{
  function check(ok){if(!ok)throw Error('UI test failed')}
  check(all.length===8);check($('compare') && $('changes'));$('newOnly').click();check(filtered.length===6 && selected.id===3);$('newOnly').click();$('changes').querySelector('[data-frame=\"6\"]').click();check(selected.id===6);document.dispatchEvent(new KeyboardEvent('keydown',{key:'/'}));check(document.activeElement===$('filter'));$('filter').value='port:65536';filter();check(!filtered.length&&$('err').textContent);$('filter').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));check(filtered.length===8&&!$('err').textContent);$('filter').value='port:53';filter();check(filtered.length===2);
  $('flow').click();check(filtered.length===2);$('flow').click();check(filtered.length===8);
@@ -22,12 +22,31 @@ with tempfile.TemporaryDirectory(
  check($('hex').querySelectorAll('mark').length===4);
  $('saveRef').click();$('saveRef').click();check($('refs').options.length===2);
  $('reportRef').click();check($('handoff').open);
+ const hash='b8f0d079f2756c830b45722156a34ccf34d7a64f99302f73637baa37053c0b1c';
+ check(!$('paper').textContent.includes(hash));
+ const saveButton=$('downloadReport'), expected=$('expectedHash');
+ let attempts=0;
+ const countSave=()=>attempts++;
+ saveButton.addEventListener('click',countSave);
+ const pending=$('fingerprint').onclick();
+ check(saveButton.disabled);saveButton.click();
+ $('closeReport').click();$('reportRef').click();
+ const active=$('fingerprint').onclick();
+ await pending;await active;
+ check($('paper').querySelectorAll('#captureHash').length===1&&$('paper').textContent.includes(hash));
+ expected.value=hash;expected.dispatchEvent(new Event('input'));check(!saveButton.disabled);
+ expected.value=hash.slice(0,-1)+'0';expected.dispatchEvent(new Event('input'));
+ expected.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+ saveButton.click();check(saveButton.disabled&&attempts===0);
+ saveButton.removeEventListener('click',countSave);
+ $('expectedHash').value='0'.repeat(64);$('expectedHash').dispatchEvent(new Event('input'));check($('downloadReport').disabled);
+ $('expectedHash').value=hash.toUpperCase();$('expectedHash').dispatchEvent(new Event('input'));check(!$('downloadReport').disabled);
  const report=$('paper').textContent;
  check(report.includes('Frame 6')&&report.includes('36–37')&&report.includes('00 50')&&report.includes('80'));
  check(!report.includes(selected.src)&&!report.includes(selected.dst)&&!report.includes('/index'));
  $('closeReport').click();check(!$('handoff').open);
  at(0)[0].click();$('saveRef').click();$('reportRef').click();
- check($('paper').textContent.includes('Value withheld')&&!$('paper').textContent.includes(field[1]));
+ check(!$('paper').textContent.includes(hash)&&$('paper').textContent.includes('Value withheld')&&!$('paper').textContent.includes(field[1]));
  $('closeReport').click();$('dropRef').click();
  $('filter').value='port:53';filter();$('jumpRef').click();check(filtered.length===2 && $('filter').value==='port:53' && $('refNote').textContent.includes('hidden'));
  $('filter').value='';filter();$('jumpRef').click();check(selected.id===6 && field[0]==='Destination port' && at(36)[1].tagName==='MARK');
@@ -36,7 +55,7 @@ with tempfile.TemporaryDirectory(
  $('newOnly').click();$('clear').click();check($('refs').options.length===1 && $('jumpRef').disabled);check(!all.length && !filtered.length && $('newOnly').disabled && !$('changes').children.length);$('demoBtn').click();$('filter').value='port:53';filter();$('removeBase').click();check(filtered.length===8 && $('newOnly').disabled);$('demoBtn').click();
  let buf=demo();load(buf.slice(0,-1),'broken');check(!all.length&&$('err').textContent.length>0&&!$('hex').textContent);
  let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
- </script>"""
+ })();</script>"""
     path.write_text(
         Path("Hemaframe.html")
         .read_text(encoding="utf8")
@@ -53,7 +72,7 @@ with tempfile.TemporaryDirectory(
         "--hide-scrollbars",
     ]
     r = subprocess.run(
-        cmd + ["--dump-dom", path.as_uri()], capture_output=True, check=True, timeout=40
+        cmd + ["--virtual-time-budget=3000", "--dump-dom", path.as_uri()], capture_output=True, check=True, timeout=40
     )
     if b"<title>Verified</title>" not in r.stdout:
         raise RuntimeError("UI failed")
