@@ -22,6 +22,11 @@ with tempfile.TemporaryDirectory(dir=out) as d:
   o=p.with_suffix('.o');run(clang,'-target','x86_64-w64-windows-gnu','-Wno-override-module','-O2','-c',p,'-o',o);return o
  with futures.ThreadPoolExecutor(4) as pool:objs=list(pool.map(compile_ir,sorted((tmp/'ir').glob('*.ll'))))
  aliases=['-Wl,--defsym,'+n+'=__blood_default_'+n for n in ('blood_restore_abnormal_exit','blood_restore_abnormal_exit_async')]
+ # Embed the icon so shortcuts and extracted executables need no sidecar.
+ for asset in ('icon.rc','Hemaframe.ico'):
+  shutil.copyfile(src/asset,pkg/asset)
+ run('windres','-i','icon.rc','-O','coff','-o','icon.o')
+ objs.append(pkg/'icon.o')
  for name,subsystem in [('Hemaframe.exe','-mwindows'),('hemaframe-cli.exe','-mconsole')]:
   run('gcc',*objs,'-o',tmp/name,subsystem,'-lws2_32','-lbcrypt','-lcrypt32','-lcabinet','-lsynchronization','-ladvapi32','-ldwmapi','-lgdi32','-luser32','-lcomdlg32',*aliases)
   (tmp/name).replace(out/name)

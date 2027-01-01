@@ -29,6 +29,7 @@ extern service Win {
  fn watch_leave(mut request:LeaveRequest) -> i32 = "TrackMouseEvent";
  fn current_module(name:u64) -> u64 = "GetModuleHandleW";
  fn loaded(name:std.ffi.CStr) -> u64 = "GetModuleHandleA";
+ fn load_icon(instance:u64,id:u64,kind:u32,width:i32,height:i32,flags:u32) -> u64 = "LoadImageA";
  fn arrow(instance:u64,id:u64) -> u64 = "LoadCursorA";
  fn register_frame(mut info:FrameClass) -> u16 = "RegisterClassA";
  fn dpi(hwnd:u64) -> u32 = "GetDpiForWindow";

@@ -9,6 +9,24 @@ u.SetProcessDPIAware()
 exe=Path(sys.argv[1]).resolve();p=subprocess.Popen([exe],cwd=exe.parent);h=None
 try:
  h=attach(p);wait(lambda:'8 shown' in text(h));time.sleep(.25)
+ # Explorer uses the executable resource; the taskbar can use WM_GETICON.
+ assert c.windll.shell32.ExtractIconExW(str(exe),-1,None,None,0)==1,'Missing EXE icon group'
+ small,big=[send(h,0x7f,size,0) for size in (0,1)]
+ assert small and big and small!=big, 'Missing small or large window icon'
+ class IconInfo(c.Structure):
+  _fields_=[('icon',wt.BOOL),('x',wt.DWORD),('y',wt.DWORD),('mask',wt.HANDLE),('color',wt.HANDLE)]
+ g=c.windll.gdi32
+ for handle,side in [(small,16),(big,32)]:
+  info=IconInfo();assert u.GetIconInfo(c.c_void_p(handle),c.byref(info))
+  try:
+   # Win64 BITMAP starts with type, width, height (LONGs).
+   bitmap=(c.c_long*8)()
+   assert g.GetObjectW(c.c_void_p(info.color),c.sizeof(bitmap),bitmap)
+   assert bitmap[1:3]==[side,side],bitmap[1:3]
+  finally:
+   for obj in (info.mask,info.color):
+    if obj:g.DeleteObject(c.c_void_p(obj))
+ print('PASS Explorer resource and 16/32 px window icons')
  r=wt.RECT();assert u.GetWindowRect(h,c.byref(r))
  origin=wt.POINT();assert u.ClientToScreen(h,c.byref(origin))
  def hit(hwnd,x,y):return c.c_ssize_t(send(hwnd,0x84,0,((y&65535)<<16)|(x&65535))).value

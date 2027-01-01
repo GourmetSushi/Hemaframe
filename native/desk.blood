@@ -272,7 +272,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         return
     }
     box(dc,0,0,w,54,pane)
-    box(dc,20,15,5,23,accent);box(dc,34,15,5,23,accent);box(dc,25,24,9,5,accent)
+    box(dc,20,15,5,23,accent);box(dc,34,15,5,23,accent);box(dc,25,24,9,5,accent);box(dc,28,21,3,8,text)
     label(dc,bold,50,15,108,text,"Hemaframe")
     if !p.setup {
         if !p.recording {tool_label(dc,body,tool_rect(8,w),text,if p.hot==33 {hover} else {pane},"Layout")}

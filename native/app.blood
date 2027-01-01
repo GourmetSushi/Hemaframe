@@ -143,13 +143,18 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let ptr=Win.allocate(64,name.len())
     if ptr==0 {return 6}
     let _copied=Win.copy_in(ptr,name,name.len())
-    let info=FrameClass {style:8,proc_addr:proc_addr,instance:instance,cursor:cursor,name:ptr}
+    // IMAGE_ICON, LR_SHARED: Windows owns the two module resources.
+    let large=Win.load_icon(instance,101,1,32,32,32768)
+    let small=Win.load_icon(instance,101,1,16,16,32768)
+    let info=FrameClass {style:8,proc_addr:proc_addr,instance:instance,icon:large,cursor:cursor,name:ptr}
     let atom=Win.register_frame(mut info)
     let _free=Win.dispose_mem(ptr)
     if atom==0 {return 6}
     // Keep WS_CLIPCHILDREN so caption updates cannot cover the workspace.
     let hwnd=Win.create(0,c"HemaframeDesktop",c"Hemaframe",0x920f0000,40,32,1320,810,0,0,instance,0)
     if hwnd==0 {return 6}
+    if large!=0 {let _big=Win.send(hwnd,128,1,large)}
+    if small!=0 {let _small=Win.send(hwnd,128,0,small)}
     frame_theme(hwnd,false)
     let view=Win.create(0,c"STATIC",c"",0x5800020e,0,0,100,100,hwnd,0,0,0)
     if view==0 {return 6}

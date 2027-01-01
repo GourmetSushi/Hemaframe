@@ -1,42 +1,46 @@
-# Hemaframe
+# <img src="native/mark.png" width="44" height="44" align="absmiddle" alt=""> Hemaframe
 
-**Follow a TCP conversation without hiding the packets around it.** Hemaframe is a Windows packet analyzer with a native desktop, CLI and optional read-only MCP server written in [Blood](https://github.com/anomalyco/blood). Start with the included trace. Offline analysis needs no driver, browser, Wireshark installation or AI service.
+**Compare two packet captures. Find a new connection. Check the bytes.**
 
-## Download for Windows x64
+Hemaframe is a Windows packet analyzer written in [Blood](https://github.com/anomalyco/blood). Pin a TCP conversation, inspect unrelated traffic and resume where you left off. The desktop and CLI work offline without Wireshark, a driver or an AI account.
 
-**[Download the native preview · desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/Hemaframe-native-windows-x64.zip)** · [SHA-256](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.5.0-alpha.21/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.5.0-alpha.21) · [Preview guide](https://github.com/GourmetSushi/Hemaframe/blob/v0.5.0-alpha.21/native/README.md)
+**[Download for Windows x64 · Desktop + CLI](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/Hemaframe-windows-x64.zip)** · [CLI only](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/Hemaframe-cli-windows-x64.zip) · [Checksums](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/SHA256SUMS.txt) · [Release notes](https://github.com/GourmetSushi/Hemaframe/releases/latest)
 
-The native preview **v0.5.0-alpha.21** is unsigned. Use trusted lab captures only. Extract the entire ZIP into a new folder and open **Hemaframe.exe**. The demo opens automatically. Nothing starts recording on launch. Install [Npcap](https://npcap.com/#download) separately only if you need live capture.
+Extract to a new folder and open **Hemaframe.exe**. The eight-packet demo opens automatically. Nothing records on launch. This build is unsigned. Use trusted lab captures only.
 
-<details>
-<summary>Verify the ZIP or choose a different build</summary>
+![Hemaframe desktop with the packet list, decoded fields and packet bytes for frame 6](native/workspace.png)
 
-From the download directory, run this in PowerShell and compare the result with the SHA-256 link above. If they differ, do not open the archive. A matching hash checks the download, not the identity of the publisher.
+## Try it without capturing traffic
+
+1. **Find the difference.** Choose **Compare** and open `before.pcap` from the ZIP. Six packets remain: one TCP conversation absent from the shorter recording. Select frame 6, then **Destination port**. The highlighted bytes `00 50` mean port 80. Press **Esc** to leave comparison.
+2. **Take a detour.** Select frame 6 and click **Pin TCP**. Select DNS frame 2, then click **Resume**. You land on frame 7, the HTTP response. Select frame 1 and press **Ctrl+G** to reach frame 8. The DNS reply had no answers. It doesn't tell us where the client got the server address. [Walk through the evidence](CONTEXT.md#the-eight-packet-lab).
+3. **Reproduce it.** In PowerShell inside the extracted folder:
 
 ```powershell
-Get-FileHash .\Hemaframe-native-windows-x64.zip -Algorithm SHA256
+.\hemaframe-cli.exe demo.pcap --compare before.pcap
+# new_flows=1 frames=6 first=3
 ```
 
-- **GitHub Latest** points to [v0.3.0](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.3.0), the older WinForms workbench. It is not the native preview pictured below.
-- **Development builds** include adjustable panes, saved layouts and draft filter checks that are not in alpha.21. Sign in to GitHub, open a [successful push to main](https://github.com/GourmetSushi/Hemaframe/actions/workflows/check.yml?query=branch%3Amain+event%3Apush+is%3Asuccess) and download `native-windows-x64` under Artifacts. Extract the outer archive and compare the inner ZIP with the digest in the run summary. New builds are retained for 14 days. These are test builds, not releases. [Development guide](native/README.md) · [Changelog](CHANGELOG.md)
+Reverse the filenames and the count drops to zero. Comparison looks for TCP and UDP endpoint pairs, not changed payloads or suspicious intent. A different port counts as a new conversation.
+
+<details>
+<summary>Verify the download or migrate from the old workbench</summary>
+
+```powershell
+Get-FileHash .\Hemaframe-windows-x64.zip -Algorithm SHA256
+```
+
+Compare the result with the matching filename in [SHA256SUMS.txt](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/SHA256SUMS.txt). A hash checks the file, not the publisher. The `-native-` ZIP is identical to the Windows ZIP. Npcap is a separate installation for live capture only.
+
+Moving from 0.3? Extract into a fresh folder. Use `hemaframe-cli.exe` instead of `FrameIndex.exe`. The old workbench is [still available](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.3.0). [Native guide](native/README.md) · [Changelog](CHANGELOG.md) · [Development builds](https://github.com/GourmetSushi/Hemaframe/actions/workflows/check.yml)
 
 </details>
 
-![Frame 6 in the native desktop: destination port 80 selected alongside bytes 00 50](native/workspace.png)
+### Follow a stream or check an agent's answer
 
-### Did the DNS reply supply the server address?
+Select frame 6 and press **F2** to isolate the stream. Press **F2** again offline to [reassemble both directions](native/README.md#tcp-evidence), then Enter to inspect a contributing frame.
 
-**On main, after alpha.21:** pin the request in frame 6. Check DNS frame 2, then click **Resume** to see frame 7, even if you inspected other packets on the way. The DNS reply contains zero answers. Can you explain why the HTTP exchange still does not tell us where the address came from? [Try the eight-packet exercise](CONTEXT.md#the-eight-packet-lab).
-
-**Try a comparison on main:** choose **Compare → before.pcap** in the [development ZIP](https://github.com/GourmetSushi/Hemaframe/actions/workflows/check.yml). Which six packets belong to a conversation absent from the shorter recording? [Check your answer in the desktop or CLI](native/README.md#what-changed-between-two-captures). Both files are synthetic. The baseline is not in alpha.21.
-
-### Try it in the released preview
-
-Select frame 6 and click **Pin TCP**. Select frame 1, then click **Next**. You jump back into the pinned stream without removing the DNS packets. [How focus and pinning work](CONTEXT.md).
-
-1. Type `http` and press Enter. Select frame 6, then **Destination port**. The highlighted `00 50` is port 80 in network byte order. Press **F2** to isolate the TCP stream. **Esc** clears the filter. Press F2 twice offline to [reassemble both directions](native/README.md#tcp-evidence), then Enter to inspect the contributing frame.
-2. **F4** opens your current trace. **F3** takes a baseline and shows frames from TCP or UDP conversations absent from it. This compares bidirectional tuples, not content changes. A changed port counts as a new conversation. Check the excluded-frame warning before drawing conclusions.
-3. For an agent, run `hemaframe-cli.exe --mcp demo.pcap` through a trusted stdio client. Ask for matching frame IDs with `filter_frames`, then verify one with `frame_evidence`. The client cannot start capture, choose another file or retrieve raw payloads. Filter answers can still reveal sensitive metadata.
+For an agent, run `hemaframe-cli.exe --mcp demo.pcap` through a trusted stdio client. Ask for frame IDs with `filter_frames`, then verify one with `frame_evidence`. The client cannot start capture, choose another file or retrieve raw payloads. Filter answers can still reveal sensitive metadata.
 
 ### Inspect the evidence
 
@@ -60,7 +64,7 @@ Native capture supports Ethernet and loopback in non-promiscuous mode. Install [
 
 *Four snapshots of a controlled loopback test, spaced for readability. No physical interface was recorded.*
 
-### What the alpha can handle
+### Scope and measurements
 
 Each saved packet adds one index entry. Changing a display filter checks indexed metadata instead of reading the entire file again. Three short loopback runs recorded all 40,000 tagged datagrams per run at roughly 16,000 packets/s. [Raw results, including the earlier loss and reproduction steps](native/README.md#controlled-capture-measurement). This measures a short local burst, not overall speed versus Wireshark.
 
@@ -81,7 +85,7 @@ Inspect live packets on Windows, follow a TCP stream or compare two traces local
 
 **[Download Windows x64 live preview](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.4.0-beta.1/Hemaframe-windows-x64.zip)** · [CLI only](https://github.com/GourmetSushi/Hemaframe/releases/download/v0.4.0-beta.1/Hemaframe-cli-windows-x64.zip) · [Checksums and release notes](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.4.0-beta.1)
 
-[Latest stable release](https://github.com/GourmetSushi/Hemaframe/releases/latest) · [Quick start](WORKBENCH.md) · [Filter measurements](BENCHMARKS.md)
+[Legacy 0.3.0](https://github.com/GourmetSushi/Hemaframe/releases/tag/v0.3.0) · [Quick start](WORKBENCH.md) · [Filter measurements](BENCHMARKS.md)
 
 The live inspector is a **0.4 preview**. The older stable 0.3 ZIP has the record-then-open workbench. Extract the full preview ZIP and run **Hemaframe.exe**. The binaries are unsigned.
 

@@ -1,5 +1,9 @@
 # Hemaframe release history
 
+## 0.5.1 · Windows icon
+
+Explorer and the running desktop now use an embedded Hemaframe icon. No image file needs to travel with the executable. The portable smoke test checks both sizes of the window icon and the executable resource.
+
 ## 0.5.0 · Native Windows workspace
 
 For trusted lab captures. Extract to a new folder rather than overwriting the older WinForms app. Use `hemaframe-cli.exe` instead of `FrameIndex.exe`. The desktop and CLI no longer need WebView2 or Wireshark. Live capture still needs separately installed Npcap. The standalone HTML viewer is unchanged.

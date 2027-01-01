@@ -1,5 +1,7 @@
 # Regression notes
 
+- A painted toolbar mark is not a Windows icon. Check the linked executable with ExtractIconExW and query both WM_GETICON sizes on the running window. Keep both checks in the packaged input test.
+
 - PowerShell’s default CRLF left a carriage return on the ZIP filename in Git Bash checksum verification. Write the checksum as ASCII with explicit LF and run `sha256sum -c` before upload.
 
 - Dropping excess filter characters can leave a valid but unintended prefix. Reject incomplete input until explicit restoration or clearing; test a valid 120-character prefix with an invalid suffix against a different active result.

@@ -1,4 +1,4 @@
-# Hemaframe 0.5.0 | Windows x64
+# Hemaframe 0.5.1 | Windows x64
 
 ### What changed between two captures?
 
@@ -125,7 +125,7 @@ Session index: up to 250,000 decoded records in memory, optionally persisted. De
 
 Run desktop tests on a dedicated Windows runner. Even an isolated desktop starts a process on the same host. The Windows CI job sets `HEMAFRAME_DESKTOP_TESTS=1` explicitly. A local `build/PAUSE_LOCAL_TESTS` file blocks the desktop harness even with that variable set. This guard does not control manual launches, CLI commands or third-party tools.
 
-Windows x64, Blood 0.0.25, LLVM clang and MinGW GCC. In the checkout run `python native/build.py`. Executables appear in `build/blood/`. `python native/core_test.py build/blood/hemaframe-cli.exe`, `python native/desktop_test.py build/blood/Hemaframe.exe` and `node native/mcp.test.mjs build/blood/hemaframe-cli.exe` exercise native code. The last test requires the locked Node SDK. Only on an authorized machine with Npcap: `python native/live_test.py build/blood/Hemaframe.exe` runs a controlled loopback capture with ephemeral UDP endpoints. No physical traffic is needed.
+Windows x64, Blood 0.0.25, LLVM clang and MinGW GCC with `windres`. The checked-in icon and README mark can optionally be regenerated with `python native/brand.py` (Pillow). In the checkout run `python native/build.py`. Executables appear in `build/blood/`. `python native/core_test.py build/blood/hemaframe-cli.exe`, `python native/desktop_test.py build/blood/Hemaframe.exe` and `node native/mcp.test.mjs build/blood/hemaframe-cli.exe` exercise native code. The last test requires the locked Node SDK. Only on an authorized machine with Npcap: `python native/live_test.py build/blood/Hemaframe.exe` runs a controlled loopback capture with ephemeral UDP endpoints. No physical traffic is needed.
 ## Controlled capture measurement
 
 `python native/sustained_test.py build/blood/Hemaframe.exe 40000 16000` generates 40,000 ordered, tagged, 128-byte UDP payloads over IPv4 loopback. It reads the window title as packets arrive and checks every recorded ID and length. Run only with loopback capture permission. A 40 ms polling experiment lost 7,523 datagrams. After separating capture polling from repaint timing, three local repetitions delivered 40,000/40,000 each with zero reported drops. Generator rates: 15,996.0, 15,998.3 and 15,938.1 packets/s. Final count observed 109.79, 100.83 and 105.38 ms after sending ended, including the test's 50 ms polling interval. These short runs (about 2.5 s each) do not establish sustained capacity, per-packet latency, physical NIC performance or relative speed versus Wireshark.
