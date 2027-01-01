@@ -21,6 +21,14 @@ with tempfile.TemporaryDirectory(
  check(field[0]==='Destination port' && at(36)[0].textContent.trim()==='00' && at(37)[0].textContent.trim()==='50');
  check($('hex').querySelectorAll('mark').length===4);
  $('saveRef').click();$('saveRef').click();check($('refs').options.length===2);
+ $('reportRef').click();check($('handoff').open);
+ const report=$('paper').textContent;
+ check(report.includes('Frame 6')&&report.includes('36–37')&&report.includes('00 50')&&report.includes('80'));
+ check(!report.includes(selected.src)&&!report.includes(selected.dst)&&!report.includes('/index'));
+ $('closeReport').click();check(!$('handoff').open);
+ at(0)[0].click();$('saveRef').click();$('reportRef').click();
+ check($('paper').textContent.includes('Value withheld')&&!$('paper').textContent.includes(field[1]));
+ $('closeReport').click();$('dropRef').click();
  $('filter').value='port:53';filter();$('jumpRef').click();check(filtered.length===2 && $('filter').value==='port:53' && $('refNote').textContent.includes('hidden'));
  $('filter').value='';filter();$('jumpRef').click();check(selected.id===6 && field[0]==='Destination port' && at(36)[1].tagName==='MARK');
  at(34)[1].click();check(field[0]==='Source port' && at(36)[0].tagName!=='MARK');

@@ -453,6 +453,7 @@
         <button id="saveRef" disabled>Save reference</button>
         <select id="refs" aria-label="Saved frame references" style="max-width:100%;font:inherit;padding:6px"><option value="">No references</option></select>
         <button id="jumpRef" disabled>Go to</button><button id="dropRef" disabled>Remove</button>
+        <button id="reportRef" disabled>Review references</button>
         <small id="refNote" role="status">This file only · cleared on close</small>
       </div>
       <section>
@@ -484,6 +485,10 @@
       or persistent storage by this page.
     </details>
   </main>
+  <dialog id="handoff" aria-labelledby="paperTitle" style="width:min(660px,94vw);border:1px solid #777;padding:0">
+    <div class="bar"><button id="closeReport">Back to packets</button><button id="downloadReport">Save HTML</button></div>
+    <div id="paper"></div>
+  </dialog>
   <footer>Hemaframe comparison viewer · Local files only · No network requests</footer>
   <script>
     let wasm, ptr;
@@ -1245,7 +1250,48 @@ function evidence(current, baseline = null) {
       }
     };
     const refs = new Map();
+    $("reportRef").onclick = () => {
+      if (!refs.size) return;
+      const paper = $("paper");
+      paper.replaceChildren();
+      const add = (tag, text, style) => {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        node.style.cssText = style;
+        paper.append(node);
+        return node;
+      };
+      paper.style.cssText = "font:15px/1.5 system-ui;color:#24242b;padding:24px;max-width:720px;margin:auto";
+      add("strong", "Hemaframe / Packet references", "color:#a61f44");
+      add("h1", `${refs.size} saved reference${refs.size===1?'':'s'}`, "font-size:24px;margin:6px 0").id = "paperTitle";
+      add("p", "All saved references are included, even when filtered out. Frame numbers start at 1. Byte offsets start at 0 and include both ends. Only port values and their two bytes are shared.", "color:#53535c");
+      for (const {p,a} of refs.values()) {
+        const [name,,start,len] = a;
+        add("h2", `Frame ${p.id} · ${name}`, "font-size:17px;border-top:1px solid #aaa;padding-top:12px;margin-bottom:4px;break-after:avoid");
+        const port = (name === "Source port" || name === "Destination port") && len === 2 && start >= 0 && start+2 <= p.bytes.length;
+        let value = "Value withheld";
+        if (port) {
+          const hi = p.bytes[start], lo = p.bytes[start+1];
+          const hex = [hi,lo].map(x=>x.toString(16).padStart(2,"0")).join(" ");
+          value = `${hex} → ${hi} × 256 + ${lo} = ${hi*256+lo}`;
+        }
+        add("div", `Bytes ${start}–${start+len-1}  /  ${value}`, "font:15px/1.6 monospace");
+      }
+      add("p", "Check the arithmetic here. Verifying the packet itself requires the original capture. A port number alone does not identify an application.", "border-left:3px solid #a61f44;padding:10px 14px;background:#f6f5f5");
+      $("handoff").showModal();
+    };
+    $("closeReport").onclick = () => $("handoff").close();
+    $("downloadReport").onclick = () => {
+      const doc = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none'"><title>Hemaframe packet references</title><body>${$("paper").outerHTML}</body><\/html>`;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([doc], {type:"text/html"}));
+      link.download = "hemaframe-references.html";
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+    };
     function refreshRefs(key) {
+      $("reportRef").disabled = !refs.size;
+      $("paper").replaceChildren();
       const list = $("refs");
       list.replaceChildren(new Option(refs.size ? `${refs.size} saved` : "No references", ""));
       for (const [id, {p, a}] of refs) {
@@ -1316,7 +1362,7 @@ function evidence(current, baseline = null) {
       }
     }
     document.addEventListener("keydown", (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if ($("handoff").open || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "/" && e.target !== $("filter")) {
         e.preventDefault();
         $("filter").focus();
