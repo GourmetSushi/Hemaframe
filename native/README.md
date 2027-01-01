@@ -1,4 +1,4 @@
-# Hemaframe 0.5.1 | Windows x64
+# Hemaframe 0.6.0-dev | Windows x64
 
 ### What changed between two captures?
 
@@ -24,6 +24,12 @@ Reverse the files and you get zero new flows: both DNS packets were already pres
 **Blank window in alpha.14 or .15?** Extract the current native release into a fresh directory. It prevents the parent window from painting its title over the packet view. No driver change is required.
 
 First-party application code in this target is Blood. The shell calls Windows directly, not WinForms or WebView2. Npcap is optional and not redistributed. The repository also retains the previous desktop, CLI compatibility path, web viewer and MCP implementation for regression comparison. The build harness and external tests are not Blood.
+
+## Read both directions
+
+`hemaframe-cli.exe before.pcap --diff demo.pcap` reports zero current-only flows, one shared flow and one baseline-only flow starting at **baseline frame 3**. The first filename is the current capture. `--compare` keeps its original output; `--diff` appends `shared_flows`, `baseline_only` and `first_baseline`. A zero frame number means no match. `frames` and `first` refer only to current-only packets.
+
+F3 shows the same counts. The list always contains current-only packets. For the reverse evidence, open the baseline with F4 and compare against the original file. The comparison uses both complete indexed files, not the active display filter. Partial means some records lacked a usable tuple. Neither absence nor presence proves that a service stopped or started.
 
 ## Launch
 

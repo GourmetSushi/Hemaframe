@@ -1,4 +1,5 @@
 struct Panel {
+    delta_line:str="",
     filter_issue:i32=0, // 1: rejected syntax, 2: incomplete input
     pressed:i32=0, maximized:bool=false, layout:bool=false, columns:i32=0, rows_ratio:i32=0,
     hot:i32=0, pin:str="-", resume_frame:u64=0, pin_rows:Vec<u64> = [], pin_epoch:u64=0, pin_ready:bool=false, context_off:bool=false,
@@ -339,7 +340,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     let focus_text=if p.context_off {"Focus off"} else if p.pin!="-" {"Pinned #$stream"} else if active {"Focus #$stream"} else {"Auto focus"}
     tool_label(dc,bold,inspect_rect(18,w,h,p),if active {cyan} else {muted},if p.hot==18 {hover} else if active {if p.light {0xd9efed} else {0x193538}} else {pane},focus_text)
     box(dc,w-359,74,1,24,line);box(dc,w-211,74,1,24,line)
-    let filter_hint=if p.filter_issue==2 {"120 ASCII max. Ctrl+R restores the view."} else if draft {"Empty draft. Enter clears the filter."} else if p.tab==2 {"Only conversations absent from the baseline    /    Esc to exit"} else {"Type a filter, then press Enter"}
+    let filter_hint=if p.filter_issue==2 {"120 ASCII max. Ctrl+R restores the view."} else if draft {"Empty draft. Enter clears the filter."} else if p.tab==2 {"Current-only packets   /   Esc exits"} else {"Type a filter, then press Enter"}
     let room=((w-510)/10).to_u64()
     let shown=if p.filter_issue==2 || p.query=="" {filter_hint} else if p.query.len()>room {let tail=p.query[p.query.len()-room+3..p.query.len()].clone();"...$tail"} else {p.query.clone()}
     label(dc,mono,127,74,w-500,if p.filter_issue==2 {accent} else if p.query=="" {muted} else {text},shown)
@@ -375,7 +376,12 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         label(dc,mono,proto+94,y+2,65,text,"${row.size}")
         label(dc,body,proto+165,y+2,w-proto-178,muted,if f.transport=="TCP" {"${f.sp} > ${f.dp}    ${tcp_markers(f.flags)}    ${f.summary}"} else if f.transport!="" {"${f.sp}  >  ${f.dp}     ${f.summary}"} else {f.summary.clone()})
     }
-    if b.visible.is_empty() {label(dc,body,24,169,w-50,muted,"No matching packets. Press Esc to clear the filter or open a capture.")}
+    if b.visible.is_empty() {
+        if p.tab==2 {
+            label(dc,bold,24,160,w-50,text,"No conversations unique to this capture. Esc returns to all packets.")
+            label(dc,body,24,189,w-50,cyan,p.delta_line)
+        } else {label(dc,body,24,169,w-50,muted,"No matching packets. Press Esc to clear the filter or open a capture.")}
+    }
     box(dc,0,bottom,w,h-bottom-35,pane)
     box(dc,0,bottom,w,1,line)
     let split=field_edge(p,w)
@@ -461,6 +467,11 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,0,h-35,w,1,line)
     label(dc,bold,21,h-30,180,if p.recording {accent} else {cyan},if p.recording {"REC   ${b.visible.len()} / ${b.rows.len()}"} else {"${b.visible.len()} / ${b.rows.len()} packets"})
     if p.hot!=0 {label(dc,body,217,h-30,w-236,cyan,hint(p));return}
+    if p.tab==2 && p.filter_issue==0 && p.note.starts_with("Compare   ") {
+        if b.visible.is_empty() {label(dc,body,217,h-30,w-236,muted,"Only packets from the current capture can appear in this list.")}
+        else {label(dc,body,217,h-30,w-236,cyan,p.delta_line)}
+        return
+    }
     label(dc,mono,217,h-30,380,muted,"TCP  ${b.tcp}     UDP  ${b.udp}     ${b.bytes} B")
     label(dc,body,485,h-30,127,muted,if p.zoom==0 {"Auto ${p.percent}% F10"} else {"${p.percent}% F10"})
     label(dc,body,615,h-30,w-630,if p.filter_issue!=0 && !p.recording {accent} else {muted},p.note)

@@ -1,13 +1,22 @@
-fn compare(mut current:Book,path:str) -> str needs {std.sys.Fs,std.sys.Stdio} {
+struct FlowDelta {
+    summary:str="", shared:u64=0, missing:u64=0, prior:u64=0, added:u64=0, partial:bool=false
+}
+fn describe_diff(delta:FlowDelta) -> str {
+    "${delta.summary} shared_flows=${delta.shared} baseline_only=${delta.missing} first_baseline=${delta.prior}"
+}
+fn compare(mut current:Book,path:str) -> FlowDelta needs {std.sys.Fs,std.sys.Stdio} {
     let baseline=Book {}
     let status=try {load(mut baseline,path)?} catch {_=>{2}}
-    if status!=0 {return ""}
+    if status!=0 {return FlowDelta {}}
     let excluded:u64=0
     let skipped:u64=0
     let known=Map.new<str,u64>()
-    for row in baseline.rows {
-        let key=conversation(row.f)
-        if key!="" {known.insert(key,0)} else {excluded+=1}
+    // One slot per distinct tuple in baseline capture order. Zero marks a match.
+    let evidence:Vec<u64> = []
+    for i in 0..baseline.rows.len() {
+        let key=conversation(baseline.rows[i].f)
+        if key=="" {excluded+=1;continue}
+        if !known.contains(key) {known.insert(key,evidence.len());evidence.push(i+1)}
     }
     let found=Map.new<str,u64>()
     current.view_epoch+=1
@@ -17,22 +26,30 @@ fn compare(mut current:Book,path:str) -> str needs {std.sys.Fs,std.sys.Stdio} {
     for i in 0..current.rows.len() {
         let key=conversation(current.rows[i].f)
         if key=="" {skipped+=1;continue}
-        if !known.contains(key) {
+        if known.lookup(key) is .Some(slot) {
+            evidence[slot]=0
+        } else {
             current.visible.push(i)
             found.insert(key,i)
         }
     }
     let first=if current.visible.is_empty() {0} else {current.visible[0]+1}
     let status=if excluded>0 || skipped>0 {"incomplete baseline_excluded=$excluded current_excluded=$skipped    "} else {""}
-    "${status}new_flows=${found.len()} frames=${current.visible.len()} first=$first"
+    let missing:u64=0;let prior:u64=0
+    for id in evidence {
+        if id!=0 {missing+=1;if prior==0 {prior=id}}
+    }
+    let summary="${status}new_flows=${found.len()} frames=${current.visible.len()} first=$first"
+    FlowDelta {summary:summary,shared:known.len()-missing,missing:missing,prior:prior,added:found.len(),partial:excluded>0 || skipped>0}
 }
-fn compare_cmd(path:str,reference:str) -> u8 needs {std.sys.Fs,std.sys.Stdio} {
+fn compare_cmd(path:str,reference:str,detail:bool) -> u8 needs {std.sys.Fs,std.sys.Stdio} {
     let b=Book {}
     try {
         let status=load(mut b,path)?
         if status!=0 {return status}
-        let result=compare(mut b,reference)
-        if result=="" {return 2}
+        let delta=compare(mut b,reference)
+        let result=if detail {describe_diff(delta)} else {delta.summary.clone()}
+        if delta.summary.is_empty() {return 2}
         std.sys.Stdio.write_out("$result\n")?
         0
     } catch {_=>{2}}

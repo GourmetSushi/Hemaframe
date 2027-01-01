@@ -15,7 +15,7 @@ pub fn main() -> u8 {
             if a==0 || b==0 || a>65535 || b>65535 {return 3}
             return desktop("",args[1],"udp and src host 127.0.0.1 and dst host 127.0.0.1 and src port $a and dst port $b")
         }
-        if args.len()==3 && args[1]=="--compare" {return compare_cmd(args[0],args[2])}
+        if args.len()==3 && (args[1]=="--compare" || args[1]=="--diff") {return compare_cmd(args[0],args[2],args[1]=="--diff")}
         if args.len()==2 && args[0]=="--mcp" {return serve(args[1])}
         if args.len()==4 && args[0]=="--stats" {return stats_cmd(args[1],args[2],args[3])}
         cli()

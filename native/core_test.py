@@ -9,7 +9,31 @@ with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
  ref=Path(tmp)/'before.pcap';data=demo.read_bytes();ref.write_bytes(data[:198]);
  assert call(demo,'--compare',ref)=='new_flows=1 frames=6 first=3'
  assert call(demo,'--compare',demo)=='new_flows=0 frames=0 first=0'
- ref.write_bytes(data[:120]);call(demo,'--compare',ref,code=2)
+ def diff(current,old,new,n,first,shared,missing,prior,warning=''):
+  actual=call(current,'--diff',old)
+  expected=f'{warning}new_flows={new} frames={n} first={first} shared_flows={shared} baseline_only={missing} first_baseline={prior}'
+  assert actual==expected,(actual,expected)
+ diff(demo,ref,1,6,3,1,0,0)
+ diff(ref,demo,0,0,0,1,1,3)
+ diff(demo,demo,0,0,0,2,0,0)
+ # Reverse-direction reply alone still matches the query. Repetition is not novelty.
+ old=Path(tmp)/'old.pcap';old.write_bytes(data[:111]+data[24:111])
+ ref.write_bytes(data[:24]+data[111:198]*2)
+ diff(ref,old,0,0,0,1,0,0)
+ # Same IP addresses and ports, different protocol: two distinct tuples.
+ tcp=bytearray(data[198:268]);tcp[16+26:16+38]=data[40+26:40+38]
+ ref.write_bytes(data[:24]+tcp)
+ diff(ref,old,1,1,1,0,1,1)
+ # Baseline contains two different transport pairs, current a third.
+ changed=bytearray(data[24:111]);changed[16+34:16+36]=bytes.fromhex('cafe')
+ ref.write_bytes(data[:24]+changed*3)
+ diff(ref,demo,1,3,1,0,2,1)
+ diff(demo,ref,2,8,1,0,1,1)
+ bad=struct.pack('<IIII',1,0,3,3)+b'abc'
+ old.write_bytes(data[:24]+bad+data[24:]);ref.write_bytes(data[:198]+bad)
+ diff(ref,old,0,0,0,1,1,4,'incomplete baseline_excluded=1 current_excluded=1    ')
+ ref.write_bytes(data[:120]);call(demo,'--compare',ref,code=2);call(demo,'--diff',ref,code=2)
+ print('PASS two-way diff, repeated tuples, reversed direction, partial coverage and evidence IDs')
  for expr,n in [('!(tcp || udp)',0),('udp.port != 53',0),('tcp && (frame.number >= 7 || http)',3),('ip.dst == 192.0.2.14',4),('http || tcp && frame.number < 5',4)]:
   assert len(call(demo,'--analyze',expr).splitlines())==n,expr
  for expr in ['(','udp.port == 65536','frame.number >= -1','tcp ||','!'*64+'tcp','tcp && (dns']:

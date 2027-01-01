@@ -559,8 +559,12 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                     let baseline=pick_file(hwnd,false)
                     if !baseline.is_empty() {
                         let delta=compare(mut b,baseline)
-                        if delta.is_empty() {p.note="Cannot read baseline"} else {
-                            p.tab=2;p.filter_issue=0;p.query="";p.applied="";p.page=0;p.note="New conversations   $delta    Esc to leave";bytes_for(mut p,b)
+                        if delta.summary.is_empty() {p.note="Cannot read baseline"} else {
+                            let detail=describe_diff(delta)
+                            let warning=if delta.partial {"Partial | "} else {""}
+                            let source=if delta.prior==0 {""} else {" (baseline frame ${delta.prior})"}
+                            p.delta_line="${warning}Flows: current only ${delta.added}    Both ${delta.shared}    Baseline only ${delta.missing}$source"
+                            p.tab=2;p.filter_issue=0;p.query="";p.applied="";p.page=0;p.note="Compare   $detail    Esc to leave";bytes_for(mut p,b)
                         }
                     }
                 }

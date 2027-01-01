@@ -1,5 +1,9 @@
 # Hemaframe release history
 
+## Unreleased
+
+- Compare now counts flows present in both captures and flows seen only in the baseline. If there is a baseline-only flow, it identifies the first supporting frame in that file. Use `--diff` for the expanded CLI summary; `--compare` remains compatible.
+
 ## 0.5.1 · Windows icon
 
 Explorer and the running desktop now use an embedded Hemaframe icon. No image file needs to travel with the executable. The portable smoke test checks both sizes of the window icon and the executable resource.
