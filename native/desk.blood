@@ -1,7 +1,7 @@
 struct Panel {
     filter_issue:i32=0, // 1: rejected syntax, 2: incomplete input
     pressed:i32=0, maximized:bool=false, layout:bool=false, columns:i32=0, rows_ratio:i32=0,
-    hot:i32=0, pin:str="-", pin_rows:Vec<u64> = [], pin_epoch:u64=0, pin_ready:bool=false, context_off:bool=false,
+    hot:i32=0, pin:str="-", resume_frame:u64=0, pin_rows:Vec<u64> = [], pin_epoch:u64=0, pin_ready:bool=false, context_off:bool=false,
     annotation:Annotation,note_frame:u64=0,note_index:u64=0,note_page:u64=0,
     stats:Tallies,show_stats:bool=false,mode:u64=0,focus_row:u64=0,
     preview:StreamView,
@@ -45,6 +45,7 @@ fn tool_rect(id:i32,w:i32) -> Rect {
     Rect {left:lefts[i],top:10,right:lefts[i]+widths[i],bottom:44}
 }
 fn inspect_rect(id:i32,w:i32,h:i32,p:Panel) -> Rect {
+    if id==22 {return Rect {left:w-318,top:list_edge(p,h)+8,right:w-234,bottom:list_edge(p,h)+40}}
     if id==18 {return Rect {left:w-359,top:68,right:w-211,bottom:105}}
     if id==8 {return Rect {left:w-203,top:68,right:w-112,bottom:105}}
     if id==9 {return Rect {left:w-112,top:68,right:w-18,bottom:105}}
@@ -119,8 +120,8 @@ fn action_at(p:Panel,x:i32,y:i32,w:i32,h:i32) -> i32 {
             if inside_tool(tool_rect(id,w),x,y) && (!p.recording || id<5) {return id}
         }
     }
-    let actions=[18i32,8,9,10,19,20,21]
-    for i in 0..7 {
+    let actions=[18i32,8,9,10,19,20,21,22]
+    for i in 0..8 {
         let id=actions[i]
         if p.recording && id!=18 && id!=9 {continue}
         if id>=20 && p.pin=="-" {continue}
@@ -132,6 +133,7 @@ fn hint(p:Panel) -> str {
     if p.hot==33 {return "Choose a workspace or save pane sizes.    Ctrl+L"}
     if p.hot==34 || p.hot==35 {return "Drag to resize. Open Layout to reset or save."}
     if p.hot==19 {return "Pin or release the selected TCP stream. Keep your filter and inspect other rows.   Ctrl+P"}
+    if p.hot==22 {return "Resume TCP #${p.pin} after frame ${p.resume_frame}. Visible packets only, no wrap.   Ctrl+G"}
     if p.hot==20 {return "Previous visible packet in the pinned stream.   Home"}
     if p.hot==21 {return "Next visible packet in the pinned stream.   End"}
     if p.hot==18 {return "Highlight the selected TCP stream without filtering out other packets.   F12"}
@@ -383,9 +385,10 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     let caption=if b.selected<b.visible.len() {"FRAME #${b.visible[b.selected]+1}"} else {"PACKET FIELDS"}
     label(dc,bold,22,bottom+12,160,text,caption)
     if !p.recording {tool_label(dc,bold,inspect_rect(10,w,h,p),cyan,if p.hot==10 {hover} else {pane},"Comments")}
-    label(dc,bold,split+22,bottom+12,130,muted,"HEX   /   ASCII")
+    label(dc,bold,split+22,bottom+12,130,muted,if p.pin!="-" && w-split<480 {"Bytes"} else {"HEX   /   ASCII"})
     if !p.recording {
         let pinned=p.pin!="-"
+        if pinned {tool_label(dc,bold,inspect_rect(22,w,h,p),cyan,if p.hot==22 {hover} else {line},"Resume")}
         let controls=[if pinned {"Unpin"} else {"Pin TCP"},"Prev","Next"]
         for i in 0..3 {
             let id=19+i.to_i32()
@@ -398,7 +401,7 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         let row=b.rows[id]
         let f=row.f
         let y=bottom+47
-        label(dc,mono,split+153,bottom+12,w-split-390,muted,if w-split<610 {"+${row.offset}"} else {"Offset ${row.offset}   ${row.size} B"})
+        if p.pin=="-" {label(dc,mono,split+153,bottom+12,w-split-390,muted,if w-split<610 {"+${row.offset}"} else {"Offset ${row.offset}   ${row.size} B"})}
         let titles2=["Frame ${id+1}    /    ${row.size} bytes","${f.network}     ${f.src}   >   ${f.dst}","${f.transport}     ${f.sp}   >   ${f.dp}","Source port                   ${f.sp}","Destination port           ${f.dp}","${f.label}    ${f.summary}"]
         let starts=[0u64,f.net_at,f.trans_at,f.trans_at,f.trans_at+2,f.body]
         let ends=[row.size,f.trans_at,f.body,f.trans_at+2,f.trans_at+4,f.end]

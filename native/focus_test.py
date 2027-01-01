@@ -131,6 +131,8 @@ try:
    send(258,27)
    for ch in expr:send(258,ord(ch))
    send(258,13);wait(lambda:f'/    {count} shown' in text(h));time.sleep(.2)
+  apply('frame.number == 2',1);send(258,7);wait(lambda:'No later visible' in text(h))
+  apply('frame.number == 5',1);send(258,7);wait(lambda:'Resumed at frame 5' in text(h))
   apply('frame.number <= 4',4);send(256,35);selected(3);assert '2/2' in text(h) and text(h).endswith('Frame 3'),text(h)
   apply('frame.number >= 2 && frame.number <= 5',4);send(256,35);selected(2);assert '1/2' in text(h) and text(h).endswith('Frame 3'),text(h)
   apply('frame.number == 2 || frame.number == 5',2);send(256,35);selected(2);assert '1/1' in text(h) and text(h).endswith('Frame 5')
@@ -173,6 +175,18 @@ try:
  select(6);check([3,4,5,7,8])
  if os.getenv("HF_DEMO_PNG"):
   snapshot();snapshot('window.png',frame=True)
+ # Independent cursor: selection and history are not the investigation path.
+ send(258,16);wait(lambda:'Pinned TCP' in text(h));select(2)
+ if os.getenv('HF_DEMO_PNG'):snapshot('detour.png')
+ mouse(w-276,r.bottom-266);wait(lambda:'Resumed at frame 7' in text(h))
+ assert pixel(1,row(7)+8)==0x8d75ff
+ if os.getenv('HF_DEMO_PNG'):snapshot('resume.png')
+ select(1);send(258,7);wait(lambda:'Resumed at frame 8' in text(h))
+ assert pixel(1,row(8)+8)==0x8d75ff
+ select(2);send(258,7);wait(lambda:'No later visible' in text(h))
+ assert pixel(1,row(2)+8)==0x8d75ff
+ send(258,16);wait(lambda:'Focus follows' in text(h));select(6)
+ print('PASS Resume 6 via DNS 2 to 7 via DNS 1 to 8, no wrap')
  # Drag both dividers, check physical location and keyboard reset.
  def drag(x,y,x2,y2):
   mouse(x,y);send(512,1,(x2&65535)+((y2&65535)<<16));mouse(x2,y2,514);time.sleep(.25)

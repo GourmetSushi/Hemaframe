@@ -139,5 +139,7 @@ jobs:
             ${{ runner.temp }}/layout.png
             ${{ runner.temp }}/stream.png
             ${{ runner.temp }}/invalid-filter.png
+            ${{ runner.temp }}/detour.png
+            ${{ runner.temp }}/resume.png
           if-no-files-found: error
           retention-days: 5

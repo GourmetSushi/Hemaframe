@@ -15,7 +15,7 @@ fn open_book(mut b:Book,mut p:Panel,path:str,cached:bool) needs {Driver,Win,std.
     let code=if cached {if indexed_book(mut next,path,false) {0} else {5}} else {try {load(mut next,path)?} catch {_=>{2}}}
     if code!=0 {let _err=Driver.finish(handle);p.note=if code==5 {"Index rejected: missing, stale or damaged. Use F4."} else if code==4 {"Limit: 250,000 records"} else {"Cannot open capture. Check format and permissions."};return}
     unlock(mut p);p.guard=handle
-    p.pin="-";p.pin_ready=false;p.pin_rows.clear();b=move next
+    p.pin="-";p.resume_frame=0;p.pin_ready=false;p.pin_rows.clear();b=move next
     p.tab=0;p.applied="";p.path=path.clone()
     p.filter_issue=0;p.query=""
     p.page=0
@@ -26,20 +26,19 @@ fn open_book(mut b:Book,mut p:Panel,path:str,cached:bool) needs {Driver,Win,std.
 }
 // Keep the client bitmap physical. The UI and its hit targets share a logical grid.
 fn toggle_pin(mut p:Panel,b:Book) {
-    if p.pin!="-" {p.pin="-";p.pin_ready=false;p.pin_rows.clear();p.note="Focus follows selection";return}
+    if p.pin!="-" {p.pin="-";p.resume_frame=0;p.pin_ready=false;p.pin_rows.clear();p.note="Focus follows selection";return}
     if b.selected<b.visible.len() {
         let f=b.rows[b.visible[b.selected]].f
         if in_tcp_context(f,f.stream) {
-            p.pin_ready=false;p.pin=f.stream.clone();p.context_off=false;p.note="Pinned TCP #${p.pin}    /    Home previous    End next";return
+            p.resume_frame=b.visible[b.selected]+1;p.pin_ready=false;p.pin=f.stream.clone();p.context_off=false;p.note="Pinned TCP #${p.pin}    /    Home previous    End next";return
         }
     }
     p.note="Select a TCP packet to pin its stream"
 }
-// Build only on first jump in this view. Position, not capture ID, is the search key.
-fn jump_pin(mut b:Book,mut p:Panel,back:bool) needs {std.sys.Fs} {
+// Offline visible rows are in original capture order. Both navigation modes
+// share this cache; their cursors are independent.
+fn index_pin(mut p:Panel,b:Book) {
     let n=b.visible.len()
-    p.note="No visible peer in TCP #${p.pin}"
-    if n<2 || b.selected>=n {return}
     if !p.pin_ready || p.pin_epoch!=b.view_epoch {
         p.pin_rows.clear()
         for i in 0..n {
@@ -47,6 +46,26 @@ fn jump_pin(mut b:Book,mut p:Panel,back:bool) needs {std.sys.Fs} {
         }
         p.pin_epoch=b.view_epoch;p.pin_ready=true
     }
+}
+fn resume_pin(mut b:Book,mut p:Panel) needs {std.sys.Fs} {
+    if p.recording || p.pin=="-" || p.resume_frame==0 {return}
+    index_pin(mut p,b)
+    let lo:u64=0;let hi=p.pin_rows.len()
+    while lo<hi {
+        let mid=lo+(hi-lo)/2
+        if b.visible[p.pin_rows[mid]]+1<=p.resume_frame {lo=mid+1} else {hi=mid}
+    }
+    if lo>=p.pin_rows.len() {p.note="No later visible TCP frame after ${p.resume_frame}";return}
+    b.selected=p.pin_rows[lo];b.follow=false;p.page=0;p.field=0
+    p.resume_frame=b.visible[b.selected]+1
+    p.note="Resumed at frame ${p.resume_frame}    /    TCP #${p.pin}"
+    bytes_for(mut p,b)
+}
+fn jump_pin(mut b:Book,mut p:Panel,back:bool) needs {std.sys.Fs} {
+    let n=b.visible.len()
+    p.note="No visible peer in TCP #${p.pin}"
+    if n<2 || b.selected>=n {return}
+    index_pin(mut p,b)
     let count=p.pin_rows.len()
     if count==0 {return}
     let lo:u64=0;let hi=count
@@ -386,6 +405,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             }
             dirty=true;continue
         }
+        if msg==258 && key==7 && !p.recording {resume_pin(mut b,mut p);dirty=true;continue}
         if msg==258 && key==16 && !p.recording {toggle_pin(mut p,b);dirty=true;continue}
         if msg==258 {
             if key==18 {
@@ -445,12 +465,13 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                     continue
                 }
             }
+            if action==22 {resume_pin(mut b,mut p);dirty=true;continue}
             if action==19 {toggle_pin(mut p,b);dirty=true;continue}
             if !p.recording && p.pin!="-" && (action==20 || action==21 || msg==256 && (key==35 || key==36)) {
                 jump_pin(mut b,mut p,action==20 || key==36);dirty=true;continue
             }
             if action==18 || msg==256 && key==123 {
-                if click || event.data/1073741824%2==0 {p.pin="-";p.pin_ready=false;p.pin_rows.clear();p.context_off=!p.context_off;p.note=if p.context_off {"TCP focus off"} else {"Focus follows selection"};dirty=true}
+                if click || event.data/1073741824%2==0 {p.pin="-";p.resume_frame=0;p.pin_ready=false;p.pin_rows.clear();p.context_off=!p.context_off;p.note=if p.context_off {"TCP focus off"} else {"Focus follows selection"};dirty=true}
                 continue
             }
             if action==9 {
@@ -518,7 +539,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 if Win.timer(hwnd,1,10,0)==0 {p.note="Cannot start capture timer";dirty=true;continue}
                 let error=begin(mut live)
                 if error!="" {sample_drops(mut live);let closed=shutdown(mut live);let _idle=Win.timer(hwnd,1,40,0);p.note=if closed {error.clone()} else {"File close failed: verify output"}} else {
-                    unlock(mut p);batches=0;p.setup=false;p.tab=0;p.pin="-";p.pin_ready=false;p.pin_rows.clear();b=Book {follow:true};p.path=live.path.clone();p.saved=live.path.clone();p.recording=true;p.raw.clear();p.page=0;p.filter_issue=0;p.query="";p.applied="";p.field=4;p.note="F7 pause    F8 stop"
+                    unlock(mut p);batches=0;p.setup=false;p.tab=0;p.pin="-";p.resume_frame=0;p.pin_ready=false;p.pin_rows.clear();b=Book {follow:true};p.path=live.path.clone();p.saved=live.path.clone();p.recording=true;p.raw.clear();p.page=0;p.filter_issue=0;p.query="";p.applied="";p.field=4;p.note="F7 pause    F8 stop"
                 }
                 dirty=true;continue
             }
