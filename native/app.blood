@@ -171,7 +171,7 @@ fn display(hwnd:u64,view:u64,w:i32,h:i32,pw:i32,ph:i32,b:Book,p:Panel,paint_only
     if paint_only {return}
     let _title=Win.title(hwnd,z(if p.setup && p.bad_bpf {p.note.clone()} else if p.setup && p.ring {"Hemaframe    /    Ring 3    /    ${p.adapter}    /    Save: ${p.capture}"} else if p.setup && p.segmented {"Hemaframe    /    Segmented    /    ${p.adapter}    /    Save: ${p.capture}"} else if p.setup && p.capture!="" {"Hemaframe    /    Capture setup    /    ${p.adapter}    /    Save: ${p.capture}"} else if p.recording {"Hemaframe    /    ${b.visible.len()} shown    /    RECORDING    ${p.note}"} else {"Hemaframe    /    ${b.visible.len()} shown    /    ${p.note}"}))
 }
-fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
+fn desktop(path:str,target:str,rule:str,citation:str) -> u8 needs {Win,Driver,std.Unsafe,std.sys.Fs,std.sys.Stdio} {
     let _dpi=Win.scale()
     // STATIC returns HTTRANSPARENT even for the caption. Only the bitmap should pass clicks through.
     let instance=Win.current_module(0)
@@ -213,6 +213,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
     let devices=Vec.new<Adapter>()
     let adapter:u64=0
     let selected_device=false
+    let locate=!citation.is_empty()
     let prepared=!target.is_empty()
     let event=Event {}
     let w:i32=0
@@ -237,6 +238,15 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             if rect.right>0 && rect.bottom>0 {p.page=0;p.hot=0}
             pw=rect.right;ph=rect.bottom;p.percent=scale
             w=pw*100/scale;h=ph*100/scale;dirty=true
+        }
+        if locate && w>=900 && h>=540 {
+            locate=false
+            if cite_port(mut b,mut p,citation) {
+                let stride=if w-field_edge(p,w)>=692 {16u64} else {8u64}
+                let pos=b.rows[b.visible[b.selected]].f.trans_at+if p.field==4 {2} else {0}
+                if pos+1>=byte_lines(p,h)*stride {p.page=pos/stride}
+            } else {p.note="Citation rejected: check file, frame and port"}
+            dirty=true
         }
         let maxed=Win.zoomed(hwnd)!=0
         if p.maximized!=maxed {p.maximized=maxed;dirty=true}

@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory(prefix='Hemaframe clean install ') as temp:
     assert delta.stdout.strip() == 'new_flows=0 frames=0 first=0 shared_flows=1 baseline_only=1 first_baseline=3'
     print('PASS bundled comparison in both directions and baseline evidence', flush=True)
     for script, exe, *args in [('core_test.py','hemaframe-cli.exe'), ('input_test.py','Hemaframe.exe','--sync'),
+                               ('citation_test.py','Hemaframe.exe'),
                                ('focus_test.py','Hemaframe.exe'), ('focus_test.py','Hemaframe.exe','--interleaved'),
                                ('focus_test.py','Hemaframe.exe','--bench')]:
         subprocess.run([sys.executable,root/'native'/script,folder/exe,*args],cwd=folder,env=env,check=True,timeout=90)

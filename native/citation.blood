@@ -1,0 +1,26 @@
+// HF1 is a locator, not a signature. Reconstruct it from guarded capture data.
+fn cite_port(mut b:Book,mut p:Panel,code:str) -> bool needs {Win,std.sys.Fs} {
+    if p.guard==0 || p.recording || code.len()>100 {return false}
+    let parts=code.split(":")
+    if parts.len()!=6 || parts[0]!="HF1" || parts[1].len()!=64 || parts[2].len()>5 {return false}
+    let id=try {std.num.parse_u64(parts[2])?} catch {_=>{return false}}
+    if id==0 || id>b.visible.len() || b.visible[id-1]!=id-1 {return false}
+    let f=b.rows[id-1].f
+    if f.transport!="TCP" && f.transport!="UDP" {return false}
+    let dest=parts[3]=="dst"
+    let side=if dest {"dst"} else {"src"}
+    let at=f.trans_at+if dest {2} else {0}
+    let port=if dest {f.dp} else {f.sp}
+    if at+2>f.end || at+2>16384 {return false}
+    let stamp=comparison_stamp(p.path)
+    if stamp.is_empty() || code!="HF1:${stamp}:${id}:${side}:${at}:${port}" {return false}
+    let prior=b.selected
+    b.selected=id-1
+    bytes_for(mut p,b)
+    if at+2>p.raw.len() || p.raw.view_of()[at].to_u64()*256+p.raw.view_of()[at+1].to_u64()!=port {
+        b.selected=prior;bytes_for(mut p,b);return false
+    }
+    b.follow=false;p.field=if dest {4} else {3}
+    p.note="Port matched: frame $id    bytes $at-${at+1}    unsigned"
+    true
+}
