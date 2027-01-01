@@ -78,6 +78,8 @@ By default live sessions stop at 100,000 packets or 64 MiB. Offline indexing hol
 
 ## Development
 
+[Why Hemaframe?](POSITIONING.md) · [Singapore defensive casebook](SINGAPORE.md)
+
 [Build and test](native/README.md#developer-checks) · [Protocol and filter reference](core/README.md) · [Performance](PERFORMANCE.md) · [Parity tests](PARITY.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE)
 
 <details>

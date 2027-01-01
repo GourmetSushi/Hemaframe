@@ -1,0 +1,8 @@
+{
+  "historical_peer": "ip.addr == 8.222.218.20 or ip.addr == 8.222.216.144",
+  "edge_admin": "ip.src == 192.0.2.14 and tcp.dstport == 22 and tcp.flags.syn == 1 and tcp.flags.ack == 0",
+  "api_ingress": "ip.dst == 198.51.100.27 and tcp.dstport == 443 and tcp.flags.syn == 1 and tcp.flags.ack == 0",
+  "clinical_egress": "ip.src == 192.0.2.14 and tcp.dstport == 443 and tcp.flags.syn == 1 and tcp.flags.ack == 0",
+  "device_dns": "ip.src == 192.0.2.14 and udp.dstport == 53",
+  "router_syn": "ip.src == 192.0.2.14 and tcp.flags.syn == 1 and tcp.flags.ack == 0"
+}

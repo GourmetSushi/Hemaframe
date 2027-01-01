@@ -74,6 +74,8 @@ jobs:
           python native/input_test.py blood-native/Hemaframe.exe --sync
           if ($LASTEXITCODE -ne 0) { throw 'Synchronous close left a process' }
           $env:TMPDIR = $env:RUNNER_TEMP
+          python native/triage_test.py blood-native/hemaframe-cli.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Offline triage filters failed' }
           python native/desktop_test.py blood-native/Hemaframe.exe
           if ($LASTEXITCODE -ne 0) { throw 'Desktop compare, swap, evidence or index failed' }
           python native/comment_test.py blood-native/hemaframe-cli.exe --desktop

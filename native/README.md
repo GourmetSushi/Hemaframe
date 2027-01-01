@@ -108,7 +108,7 @@ The index was slower on the small trace. At 131,072 frames times overlapped (sca
 
 ## Offline evidence
 
-Run `hemaframe-cli.exe --mcp demo.pcap` through an MCP stdio client. The operator chooses the file at process startup. `capture_summary`, `frame_evidence` and `filter_frames` return metadata, offsets and at most 64 frame numbers per query. No capture or file-opening tool is exposed. Only use a trusted client; metadata and responses to filter queries can reveal sensitive information. No Node runtime is required.
+Run `hemaframe-cli.exe --mcp demo.pcap` through an MCP stdio client. The operator chooses the file at process startup. `capture_summary`, `frame_evidence` and `filter_frames` return metadata, offsets and at most 64 frame numbers per query. `frame_evidence.headerRanges` maps decoded IP addresses and TCP/UDP port fields to `[offset, length]` in bytes from the start of the packet. Add `fileOffset` to locate the range in the original capture. No field values are returned by this map. No capture or file-opening tool is exposed. Only use a trusted client; metadata and responses to filter queries can reveal sensitive information. No Node runtime is required.
 
 For an MCP client supporting `2025-11-25` and `mcpServers` configuration, adjust both paths to your extracted folder:
 

@@ -12,6 +12,21 @@ fn tool_result(body:str,bad:bool) -> str {
     let content=std.json.encode(body)
     "{\"isError\":$bad,\"content\":[{\"type\":\"text\",\"text\":$content}]}"
 }
+// [packet-relative offset, byte length]. Never serialize addresses, ports or packet strings.
+fn header_ranges(f:Frame,size:u64) -> str {
+    let n=f.net_at;let t=f.trans_at
+    let fields=""
+    if f.network=="IPv4" && n+20<=size {
+        fields="\"ip.src\":[${n+12},4],\"ip.dst\":[${n+16},4]"
+    } else if f.network=="IPv6" && n+40<=size {
+        fields="\"ipv6.src\":[${n+8},16],\"ipv6.dst\":[${n+24},16]"
+    } else {return "{}"}
+    if (f.transport=="TCP" || f.transport=="UDP") && t+4<=size && t+4<=f.body {
+        let prefix=if f.transport=="TCP" {"tcp"} else {"udp"}
+        fields.push(",\"${prefix}.srcport\":[$t,2],\"${prefix}.dstport\":[${t+2},2]")
+    }
+    "{${fields}}"
+}
 fn evidence(b:Book,params:std.json.Value) -> str {
     let name=word(prop(params,"name"))
     let args=prop(params,"arguments")
@@ -28,7 +43,7 @@ fn evidence(b:Book,params:std.json.Value) -> str {
                 let f=row.f
                 let proto=std.json.encode(f.label)
                 let more=if f.transport=="" {""} else {",\"transportOffset\":${f.trans_at},\"payloadOffset\":${f.body},\"payloadLength\":${f.end-f.body}"}
-                return tool_result("{\"frame\":$id,\"protocol\":$proto,\"fileOffset\":${row.offset},\"capturedBytes\":${row.size}$more}",false)
+                return tool_result("{\"frame\":$id,\"protocol\":$proto,\"fileOffset\":${row.offset},\"capturedBytes\":${row.size},\"headerRanges\":${header_ranges(f,row.size)}$more}",false)
             }
         }
     }
@@ -52,7 +67,7 @@ fn evidence(b:Book,params:std.json.Value) -> str {
     tool_result("Invalid tool or arguments",true)
 }
 fn tools() -> str {
-    r#"{"tools":[{"name":"capture_summary","description":"Local frame and transport counts","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},{"name":"frame_evidence","description":"Frame metadata and zero-based byte ranges, no content","inputSchema":{"type":"object","properties":{"number":{"type":"integer","minimum":1}},"required":["number"],"additionalProperties":false}},{"name":"filter_frames","description":"Count native matches and cite up to 64 frame numbers","inputSchema":{"type":"object","properties":{"filter":{"type":"string","maxLength":256}},"required":["filter"],"additionalProperties":false}}]}"#
+    r#"{"tools":[{"name":"capture_summary","description":"Local frame and transport counts","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},{"name":"frame_evidence","description":"Frame metadata; headerRanges maps fields to [zero-based packet offset, byte count], no content","inputSchema":{"type":"object","properties":{"number":{"type":"integer","minimum":1}},"required":["number"],"additionalProperties":false}},{"name":"filter_frames","description":"Count native matches and cite up to 64 frame numbers","inputSchema":{"type":"object","properties":{"filter":{"type":"string","maxLength":256}},"required":["filter"],"additionalProperties":false}}]}"#
 }
 fn reply(line:[u8],b:Book,mut phase:u64) -> str {
     let obj=try {std.json.decode_value_bytes(line,16)?} catch {_=>{return r#"{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Invalid JSON"}}"#}}
