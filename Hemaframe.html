@@ -486,10 +486,11 @@
       or persistent storage by this page.
     </details>
   </main>
-  <dialog id="checkCitation" aria-labelledby="citationTitle" style="width:min(500px,92vw);padding:20px;border:1px solid #777">
-    <h2 id="citationTitle">Check a port citation</h2>
-    <p>Paste an HF1 code from a report. A match confirms the file and port bytes, not who wrote the report. Checks run locally and preserve filters.</p>
-    <input id="citation" aria-label="HF1 citation" placeholder="HF1:…" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box">
+  <dialog id="checkCitation" aria-labelledby="citationTitle" style="width:min(760px,92vw);padding:20px;border:1px solid #777">
+    <h2 id="citationTitle">Check port citations</h2>
+    <p>Paste up to 32 HF1 codes, one per line. A match confirms the file and port bytes, not who wrote the report. Checks run locally and preserve filters.</p>
+    <textarea id="citation" rows="5" aria-label="HF1 citations, one per line" placeholder="One HF1 code per line (up to 32)" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;resize:vertical"></textarea>
+    <div id="citationResults" style="display:grid;gap:4px;max-height:30vh;overflow:auto"></div>
     <p id="citationNote" role="status"></p>
     <button id="verifyCitation">Check and show bytes</button> <button id="cancelCitation">Cancel</button>
   </dialog>
@@ -1270,19 +1271,24 @@ function evidence(current, baseline = null) {
     }
     let lookup = 0;
     $("openCitation").onclick = () => {
-      ++lookup;
+      ++lookup; $("citationResults").replaceChildren();
       $("citation").value = "";
       set("citationNote", "");
       $("checkCitation").showModal();
       $("citation").focus();
     };
     $("cancelCitation").onclick = () => $("checkCitation").close();
-    $("citation").oninput = () => { ++lookup; set("citationNote", ""); };
+    $("citation").oninput = () => { ++lookup; $("citationResults").replaceChildren(); set("citationNote", ""); };
     $("verifyCitation").onclick = async () => {
       const token = ++lookup, code = $("citation").value.trim();
       const note = text => set("citationNote", text);
-      const parts = /^HF1:([a-f0-9]{64}):([1-9][0-9]{0,4}):(src|dst):(0|[1-9][0-9]{0,7}):(0|[1-9][0-9]{0,4})$/.exec(code);
-      if (!parts) return note("Paste a complete HF1 code.");
+      const results = $("citationResults");
+      results.replaceChildren();
+      if (code.length > 4096) return note("Input too long.");
+      const lines = code.split(/\r?\n/).map(line=>line.trim());
+      if (lines.length > 32 || new Set(lines).size !== lines.length) return note("Use up to 32 distinct codes.");
+      const parsed = lines.map(line=>/^HF1:([a-f0-9]{64}):([1-9][0-9]{0,4}):(src|dst):(0|[1-9][0-9]{0,7}):(0|[1-9][0-9]{0,4})$/.exec(line));
+      if (parsed.some(part=>!part)) return note("Paste a complete HF1 code on each line.");
       if (!captureBytes) return note("Open the original capture first.");
       note("Checking the open capture…");
       const current = () => token === lookup && $("checkCitation").open && code === $("citation").value.trim();
@@ -1290,16 +1296,31 @@ function evidence(current, baseline = null) {
       try { hash = await fingerprintOf(captureBytes); }
       catch { if (current()) note("SHA-256 unavailable. Citation not checked."); return; }
       if (!current()) return;
-      const [,expected,id,side,start,value] = parts;
-      if (hash !== expected) return note("Different capture. Open the file used for the report.");
-      const p = all.find(row=>row.id===Number(id));
-      const name = side === "src" ? "Source port" : "Destination port";
-      const a = p?.fields?.find(f=>f[0]===name && f[2]===Number(start) && f[3]===2);
-      if (!a || p.bytes[a[2]]*256+p.bytes[a[2]+1]!==Number(value)) return note("Frame, field or bytes do not match.");
-      if (!filtered.includes(p)) return note("Match hidden by the current view. Adjust filters or flow first.");
-      $("checkCitation").close();
-      showReference({p,a});
-      set("refNote", `Capture and port match · frame ${id} · bytes ${a[2]}–${a[2]+1}`);
+      const matches = [];
+      for (const [,expected,id,side,start,value] of parsed) {
+        const line = matches.length + 1;
+        if (hash !== expected) return note(`Line ${line}: different capture.`);
+        const p = all.find(row=>row.id===Number(id));
+        const name = side === "src" ? "Source port" : "Destination port";
+        const a = p?.fields?.find(f=>f[0]===name && f[2]===Number(start) && f[3]===2);
+        if (!a || p.bytes[a[2]]*256+p.bytes[a[2]+1]!==Number(value)) return note(`Line ${line}: frame, field or bytes do not match.`);
+        matches.push({p,a,name,value});
+      }
+      function openMatch({p,a}) {
+        if (!current()) return;
+        if (!filtered.includes(p)) return note("Match hidden by the current view. Adjust filters or flow first.");
+        $("checkCitation").close();
+        showReference({p,a});
+        set("refNote", `Capture and port match · frame ${p.id} · bytes ${a[2]}–${a[2]+1}`);
+      }
+      if (matches.length===1) return openMatch(matches[0]);
+      note(`${matches.length} port matches. Choose a frame to inspect.`);
+      for (const match of matches) {
+        const button = document.createElement("button");
+        button.textContent = `Frame ${match.p.id} · ${match.name} ${match.value}` + (filtered.includes(match.p)?"":" · hidden");
+        button.onclick = () => openMatch(match);
+        results.append(button);
+      }
     };
     function resetHash() {
       $("paper").querySelectorAll(".portCode").forEach(node=>node.remove());

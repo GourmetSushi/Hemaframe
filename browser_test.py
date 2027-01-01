@@ -49,6 +49,19 @@ with tempfile.TemporaryDirectory(
  check(report.includes('Unsigned report') && $('checkCitation').textContent.includes('not who wrote the report'));
  check(report.includes(citation));$('rows').rows[1].click();
  async function follow(code){$('openCitation').click();$('citation').value=code;await $('verifyCitation').onclick();}
+ const dns=`HF1:${hash}:2:src:34:53`, batch=citation+'\\n'+dns;
+ const checking=follow(batch);
+ $('citation').value=batch+'1';$('citation').dispatchEvent(new Event('input'));
+ await checking;check(!$('citationResults').childElementCount && selected.id===2);$('cancelCitation').click();
+ $('filter').value='port:53';filter();await follow(batch);$('citationResults').firstChild.click();
+ check($('checkCitation').open && $('citationNote').textContent.includes('hidden') && filtered.length===2);
+ $('cancelCitation').click();$('filter').value='';filter();$('rows').rows[1].click();
+ await follow(batch);check(selected.id===2 && $('citationResults').children.length===2);
+ $('citationResults').firstChild.click();check(selected.id===6 && field[2]===36);
+ await follow(batch);$('citationResults').lastChild.click();check(selected.id===2 && field[2]===34);
+ for(const invalid of [batch+'1',batch+'\\n'+dns,Array(33).fill(dns).join('\\n')]){
+  await follow(invalid);check(selected.id===2 && $('checkCitation').open && !$('citationResults').childElementCount);$('cancelCitation').click();
+ }
  for(const bad of [citation+'x',citation.replace(':36:',':036:'),citation.replace(':80',':080'),citation.replace(hash,'0'.repeat(64)),citation.replace(':36:',':34:'),citation.replace(':80',':81'),citation.replace(':dst:',':src:')]){
   await follow(bad);check(selected.id===2&&$('checkCitation').open);$('cancelCitation').click();
  }
