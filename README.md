@@ -28,6 +28,8 @@ Get-FileHash .\Hemaframe-native-windows-x64.zip -Algorithm SHA256
 
 **On main, after alpha.21:** pin the request in frame 6. Check DNS frame 2, then click **Resume** to see frame 7, even if you inspected other packets on the way. The DNS reply contains zero answers. Can you explain why the HTTP exchange still does not tell us where the address came from? [Try the eight-packet exercise](CONTEXT.md#the-eight-packet-lab).
 
+**Try a comparison on main:** choose **Compare → before.pcap** in the [development ZIP](https://github.com/GourmetSushi/Hemaframe/actions/workflows/check.yml). Which six packets belong to a conversation absent from the shorter recording? [Check your answer in the desktop or CLI](native/README.md#what-changed-between-two-captures). Both files are synthetic. The baseline is not in alpha.21.
+
 ### Try it in the released preview
 
 Select frame 6 and click **Pin TCP**. Select frame 1, then click **Next**. You jump back into the pinned stream without removing the DNS packets. [How focus and pinning work](CONTEXT.md).

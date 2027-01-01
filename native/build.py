@@ -30,12 +30,17 @@ with tempfile.TemporaryDirectory(dir=out) as d:
  if hashlib.sha256(fixture).hexdigest()!='b8f0d079f2756c830b45722156a34ccf34d7a64f99302f73637baa37053c0b1c':
   raise SystemExit('Changed demo: verify generated fixture')
  (out/'demo.pcap').write_bytes(fixture)
+ # The digest above pins the classic little-endian PCAP. Keep the first two records.
+ end=24
+ for _ in range(2):
+  end+=16+int.from_bytes(fixture[end+8:end+12],'little')
+ (out/'before.pcap').write_bytes(fixture[:end])
  shutil.copyfile(src/'README.md',out/'START-HERE.txt')
  shutil.copyfile(root/'LICENSE',out/'LICENSE')
  import zipfile
  package=root/'build'/'Hemaframe-native-windows-x64.zip'
  with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as archive:
-  for name in ['Hemaframe.exe','hemaframe-cli.exe','demo.pcap','START-HERE.txt','LICENSE']:
+  for name in ['Hemaframe.exe','hemaframe-cli.exe','demo.pcap','before.pcap','START-HERE.txt','LICENSE']:
    archive.write(out/name,name)
   for f in (root/'blood-notices').iterdir():
    if f.is_file():archive.write(f,f.relative_to(root))

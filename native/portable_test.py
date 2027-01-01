@@ -12,7 +12,7 @@ digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 print('ZIP SHA-256:', digest, flush=True)
 if len(sys.argv) == 3:
     assert digest == sys.argv[2].lower()
-expected = {'Hemaframe.exe', 'hemaframe-cli.exe', 'demo.pcap', 'START-HERE.txt', 'LICENSE',
+expected = {'Hemaframe.exe', 'hemaframe-cli.exe', 'demo.pcap', 'before.pcap', 'START-HERE.txt', 'LICENSE',
             'blood-notices/LICENSE', 'blood-notices/THIRD-PARTY-NOTICES.md', 'blood-notices/UNICODE-LICENSE.txt'}
 with tempfile.TemporaryDirectory(prefix='Hemaframe clean install ') as temp:
     folder = Path(temp).resolve()
@@ -21,7 +21,9 @@ with tempfile.TemporaryDirectory(prefix='Hemaframe clean install ') as temp:
         assert sorted(z.namelist()) == sorted(expected)
         assert all(0 < item.file_size < 64*1024*1024 for item in z.infolist())
         assert z.read('demo.pcap') == bytes.fromhex((root/'native/demo.hex').read_text())
-        for name in expected - {'Hemaframe.exe','hemaframe-cli.exe','demo.pcap'}:
+        # Two complete DNS packets, independently checked against the original fixture.
+        assert z.read('before.pcap') == z.read('demo.pcap')[:198]
+        for name in expected - {'Hemaframe.exe','hemaframe-cli.exe','demo.pcap','before.pcap'}:
             src = root / ('native/README.md' if name == 'START-HERE.txt' else name)
             assert z.read(name).replace(b'\r\n', b'\n') == src.read_bytes().replace(b'\r\n', b'\n')
         z.extractall(folder)
@@ -30,6 +32,12 @@ with tempfile.TemporaryDirectory(prefix='Hemaframe clean install ') as temp:
     env = os.environ.copy()
     env['PATH'] = os.pathsep.join(map(str, (windows / 'System32', windows)))
     env.pop('HF_TSHARK', None)
+    for current, baseline, output in [('demo.pcap','before.pcap','new_flows=1 frames=6 first=3'),
+                                      ('before.pcap','demo.pcap','new_flows=0 frames=0 first=0')]:
+        result = subprocess.run([folder/'hemaframe-cli.exe',current,'--compare',baseline],
+                                cwd=folder,env=env,check=True,capture_output=True,text=True,timeout=15)
+        assert result.stdout.strip() == output, result.stdout
+    print('PASS bundled comparison in both directions', flush=True)
     for script, exe, *args in [('core_test.py','hemaframe-cli.exe'), ('input_test.py','Hemaframe.exe','--sync'),
                                ('focus_test.py','Hemaframe.exe'), ('focus_test.py','Hemaframe.exe','--interleaved'),
                                ('focus_test.py','Hemaframe.exe','--bench')]:
