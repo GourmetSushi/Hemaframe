@@ -12,6 +12,10 @@ with tempfile.TemporaryDirectory(
  check(all.length===8);check($('compare') && $('changes'));$('newOnly').click();check(filtered.length===6 && selected.id===3);$('newOnly').click();$('changes').querySelector('[data-frame=\"6\"]').click();check(selected.id===6);document.dispatchEvent(new KeyboardEvent('keydown',{key:'/'}));check(document.activeElement===$('filter'));$('filter').value='port:65536';filter();check(!filtered.length&&$('err').textContent);$('filter').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));check(filtered.length===8&&!$('err').textContent);$('filter').value='port:53';filter();check(filtered.length===2);
  $('flow').click();check(filtered.length===2);$('flow').click();check(filtered.length===8);
  $('rows').rows[5].click();check(selected.proto==='HTTP');$('fields').children[2].click();check($('hex').querySelectorAll('mark').length===4);
+ const fieldButtons=$('fields').children;
+ fieldButtons[2].focus();fieldButtons[2].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+ check(document.activeElement===fieldButtons[3] && fieldButtons[3].getAttribute('aria-pressed')==='true' && fieldButtons[2].getAttribute('aria-pressed')==='false');
+ check(selected.id===6);
  $('newOnly').click();$('clear').click();check(!all.length && !filtered.length && $('newOnly').disabled && !$('changes').children.length);$('demoBtn').click();$('filter').value='port:53';filter();$('removeBase').click();check(filtered.length===8 && $('newOnly').disabled);$('demoBtn').click();
  let buf=demo();load(buf.slice(0,-1),'broken');check(!all.length&&$('err').textContent.length>0&&!$('hex').textContent);
  let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';

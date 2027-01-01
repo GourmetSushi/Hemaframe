@@ -20,7 +20,7 @@
         sans-serif;
       --line: #d9dfe9;
       --mute: #52637a;
-      --accent: #214fc6;
+      --accent: #a61f44;
     }
     header,
     nav,
@@ -41,7 +41,7 @@
       letter-spacing: -0.6px;
     }
     svg {
-      color: #92bcff;
+      color: #ff94a6;
       margin-right: 4px;
     }
     .push {
@@ -82,7 +82,7 @@
       color: #14243e;
     }
     :focus-visible {
-      outline: 3px solid #4176ed;
+      outline: 3px solid #a61f44;
       outline-offset: -3px;
     }
     header :focus-visible {
@@ -221,7 +221,7 @@
     }
     tr.on,
     .field.on {
-      background: #deebff;
+      background: #ffe4ea;
       box-shadow: inset 3px 0 var(--accent);
     }
     b {
@@ -344,6 +344,26 @@
         width: 100%;
       }
     }
+
+    tr.on td:first-child {color:var(--accent);font-weight:600}
+    button.active:enabled:hover {background:var(--accent);color:white;text-decoration:underline}
+    input[aria-invalid=true] {border-color:#ac1840}
+    button:focus-visible, input:focus-visible {outline-offset:-3px}
+    td, #count {font-variant-numeric:tabular-nums}
+    @media(max-width:680px){main{display:flex;flex-direction:column}#work{order:-1}aside{border-right:0}nav input{width:100%}}
+    body{color:#161616;--line:#d6d6d6;--mute:#484848}
+    header{background:#161616;padding:8px 16px}button,input{border-radius:0;padding:8px 12px}
+    header .primary{background:var(--accent);color:white;border-color:transparent}
+    aside{background:#f4f4f4;padding:16px}aside h2{font-size:16px;font-weight:600;color:#161616;text-transform:none;letter-spacing:normal;margin-bottom:8px}
+    aside h2:not(:first-child){margin-top:16px;border-top:1px solid #c6c6c6;padding-top:12px}
+    nav,.bar{padding:8px 16px}#filter{background:#f4f4f4;border:0;border-bottom:1px solid #525252}
+    th{background:#e0e0e0;color:#161616;z-index:1}th,td{padding:6px 16px;border-color:var(--line)}
+    #grid{height:32vh}.bar{background:#f4f4f4}h3{margin:0 -14px 8px;background:#e0e0e0;padding:8px 16px}
+    .field{border-bottom:1px solid #e0e0e0}.field.on,tr.on{background:#f6e1e7}pre{line-height:1.7}
+    #fields{max-height:28vh}#changes span:last-child{color:var(--accent)}
+    .field.on {box-shadow:inset 4px 0 var(--accent);padding-left:12px}
+    .field:focus-visible {outline:2px solid #253952;outline-offset:-2px}
+    tr.on td:first-child {box-shadow:inset 4px 0 var(--accent)}
   </style>
   <header>
     <svg
@@ -433,7 +453,7 @@
           <div id="fields"></div>
         </article>
         <article>
-          <h3 id="range">Frame bytes</h3>
+          <h3 id="range" aria-live="polite">Frame bytes</h3>
           <pre id="hex"></pre>
           <div class="bar">
             <button id="before">Earlier bytes</button
@@ -485,7 +505,7 @@
         bins[Math.floor((99 * (p.time - min)) / (max - min || 1))]++;
       let high = Math.max(...bins, 1);
       bins.forEach((v, i) => {
-        ctx.fillStyle = v ? "#214fc6" : "#b9c7df";
+        ctx.fillStyle = v ? "#a61f44" : "#b9c7df";
         ctx.fillRect(
           (i * w) / 100,
           104,
@@ -602,11 +622,24 @@
         label.textContent = a[0];
         btn.append(label, document.createTextNode(a[1]));
         btn.className = "field";
+        btn.setAttribute("aria-pressed", "false");
+        btn.onkeydown = (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+          e.preventDefault();
+          const next = e.key === "ArrowDown" ? btn.nextElementSibling : btn.previousElementSibling;
+          if (next) {
+            next.focus();
+            next.click();
+          }
+        };
         btn.onclick = () => {
           field = a;
           offset = Math.floor(a[2] / 512) * 512;
-          for (let x of $("fields").children)
+          for (let x of $("fields").children) {
             x.classList.toggle("on", x === btn);
+            x.setAttribute("aria-pressed", String(x === btn));
+          }
           bytes();
         };
         $("fields").append(btn);
@@ -626,7 +659,7 @@
         "range",
         field
           ? `${field[0]} · bytes ${field[2]}–${field[2] + field[3] - 1}`
-          : "Frame bytes · click a decoded field",
+          : "Frame bytes · select a field, then use ↑ or ↓",
       );
       for (let i = offset; i < hi; i += 16) {
         let lbl = document.createElement("i");

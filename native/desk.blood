@@ -154,10 +154,10 @@ fn hint(p:Panel) -> str {
 }
 fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) needs {Win} {
     let hover:u32=if p.light {0xd4ebeb} else {0x324656}
-    let bg:u32=if p.light {0xf3f5f8} else {0x11151d}
+    let bg:u32=if p.light {0xf4f4f4} else {0x161616}
     let pane:u32=if p.light {0xffffff} else {0x181e28}
     let line:u32=if p.light {0xdce1e8} else {0x303844}
-    let text:u32=if p.light {0x172337} else {0xe6eaf2}
+    let text:u32=if p.light {0x161616} else {0xf4f4f4}
     let muted:u32=if p.light {0x47576d} else {0xa0aec2}
     let accent:u32=if p.light {0xac1840} else {0xff758d}
     let cyan:u32=if p.light {0x006761} else {0x6bd6c6}
@@ -348,12 +348,12 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     if !p.recording {tool_label(dc,bold,inspect_rect(8,w,h,p),cyan,if p.hot==8 {hover} else {pane},"Statistics")}
     tool_label(dc,body,inspect_rect(9,w,h,p),muted,if p.hot==9 {hover} else {pane},"Clear")
     let bottom=list_edge(p,h)
-    box(dc,0,118,w,32,pane)
+    box(dc,0,118,w,32,if p.light {0xe0e0e0} else {0x353535})
     let dst=if w<1100 {415} else {476}
     let proto=dst+if w<1100 {155} else {212}
     let cols=[22i32,96,241,dst,proto,proto+94,proto+165]
-    let titles=["NO.","TIME","SOURCE","DESTINATION","PROTOCOL","BYTES","DETAIL"]
-    for i in 0..7 {label(dc,bold,cols[i],122,105,muted,titles[i])}
+    let titles=["No.","Time","Source","Destination","Protocol","Bytes","Detail"]
+    for i in 0..7 {label(dc,bold,cols[i],122,105,text,titles[i])}
     let slots=if bottom>150 {(bottom-150)/28} else {0}
     for j in 0..slots.to_u64() {
         let pos=b.first+j
@@ -368,14 +368,15 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
             box(dc,0,y,w,28,if p.light {0xe7f5f4} else {0x15292f})
             box(dc,5,y+6,5,16,cyan)
         }
+        box(dc,0,y+27,w,1,if p.light {0xd8d8d8} else {0x333333})
         let tone=if f.label=="HTTP" {accent} else if f.transport=="UDP" {cyan} else {text}
-        label(dc,mono,22,y+2,65,muted,"${id+1}")
+        label(dc,mono,22,y+2,65,if pos==b.selected {accent} else {muted},"${id+1}")
         label(dc,mono,96,y+2,135,muted,showtime(row.stamp))
         label(dc,mono,241,y+2,dst-253,text,f.src)
         label(dc,mono,dst,y+2,proto-dst-10,text,f.dst)
         label(dc,bold,proto,y+2,88,tone,f.label)
         label(dc,mono,proto+94,y+2,65,text,"${row.size}")
-        label(dc,body,proto+165,y+2,w-proto-178,muted,if f.transport=="TCP" {"${f.sp} > ${f.dp}    ${tcp_markers(f.flags)}    ${f.summary}"} else if f.transport!="" {"${f.sp}  >  ${f.dp}     ${f.summary}"} else {f.summary.clone()})
+        label(dc,body,proto+165,y+2,w-proto-178,text,if f.transport=="TCP" {"${f.sp} > ${f.dp}    ${tcp_markers(f.flags)}    ${f.summary}"} else if f.transport!="" {"${f.sp}  >  ${f.dp}     ${f.summary}"} else {f.summary.clone()})
     }
     if b.visible.is_empty() {
         if p.tab==2 {
@@ -389,10 +390,11 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
     box(dc,split,bottom,1,h-bottom-35,line)
     if p.hot==34 || p.pressed==34 {box(dc,0,bottom-1,w,3,cyan)} else {box(dc,w/2-22,bottom-1,44,3,muted)}
     if p.hot==35 || p.pressed==35 {box(dc,split-1,bottom,3,h-bottom-35,cyan)} else {box(dc,split-1,bottom+90,3,36,muted)}
-    let caption=if b.selected<b.visible.len() {"FRAME #${b.visible[b.selected]+1}"} else {"PACKET FIELDS"}
-    label(dc,bold,22,bottom+12,160,text,caption)
+    box(dc,1,bottom+42,w-2,1,line)
+    let caption=if b.selected<b.visible.len() {"Frame #${b.visible[b.selected]+1}"} else {"Packet fields"}
+    label(dc,bold,22,bottom+12,160,accent,caption)
     if !p.recording {tool_label(dc,bold,inspect_rect(10,w,h,p),cyan,if p.hot==10 {hover} else {pane},"Comments")}
-    label(dc,bold,split+22,bottom+12,130,muted,if p.pin!="-" && w-split<480 {"Bytes"} else {"HEX   /   ASCII"})
+    label(dc,bold,split+22,bottom+12,130,text,if p.pin!="-" && w-split<480 {"Bytes"} else {"Hex   /   ASCII"})
     if !p.recording {
         let pinned=p.pin!="-"
         if pinned {tool_label(dc,bold,inspect_rect(22,w,h,p),cyan,if p.hot==22 {hover} else {line},"Resume")}
@@ -408,7 +410,6 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
         let row=b.rows[id]
         let f=row.f
         let y=bottom+47
-        if p.pin=="-" {label(dc,mono,split+153,bottom+12,w-split-390,muted,if w-split<610 {"+${row.offset}"} else {"Offset ${row.offset}   ${row.size} B"})}
         let titles2=["Frame ${id+1}    /    ${row.size} bytes","${f.network}     ${f.src}   >   ${f.dst}","${f.transport}     ${f.sp}   >   ${f.dp}","Source port                   ${f.sp}","Destination port           ${f.dp}","${f.label}    ${f.summary}"]
         let starts=[0u64,f.net_at,f.trans_at,f.trans_at,f.trans_at+2,f.body]
         let ends=[row.size,f.trans_at,f.body,f.trans_at+2,f.trans_at+4,f.end]
@@ -437,10 +438,15 @@ fn draw_screen(dc:u64,w:i32,h:i32,b:Book,p:Panel,body:u64,bold:u64,mono:u64) nee
             }
         }
         let field=if p.field<6 && (arp || ic || f.transport!="") && titles2[p.field]!="" {p.field} else {0}
+        if p.pin=="-" {
+            let span=field!=0 && starts[field]<ends[field] && ends[field]<=p.raw.len()
+            let ref_text=if span && w-split>=610 {"Bytes ${starts[field]}-${ends[field]-1}"} else if w-split<610 {"+${row.offset}"} else {"Offset ${row.offset}   ${row.size} B"}
+            label(dc,mono,split+153,bottom+12,w-split-390,muted,ref_text)
+        }
         for j in 0..6 {
             if !ic && !arp && (j>0 && f.network=="" || j>1 && f.transport=="") {break}
             let yy=y+j.to_i32()*30
-            if field==j {box(dc,12,yy-2,split-24,28,selected)}
+            if field==j {box(dc,12,yy-2,split-24,28,selected);box(dc,6,yy-2,4,28,accent)}
             let x=if j==3 || j==4 {51} else {24}
             label(dc,if j==3 || j==4 {body} else {bold},x,yy,split-x-14,if field==j {accent} else {text},titles2[j])
         }

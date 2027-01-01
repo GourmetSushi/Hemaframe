@@ -173,6 +173,16 @@ try:
  send(256,112);wait(lambda:'Conversations' in text(h));mouse(54,r.bottom-35);wait(lambda:'Back to packets' in text(h))
  print('PASS toolbar edges, gaps, leave, capture bounds and mouse-only evidence navigation')
  select(6);check([3,4,5,7,8])
+ # A permanently highlighted destination must not pass. Check both transitions.
+ edge_x=355 if w<1150 else w*38//100
+ stride=16 if w-edge_x>=692 else 8
+ def port_mark(offset):
+  return pixel(edge_x+80+offset%stride*27,r.bottom-289+48+offset//stride*24)==0x441fa6
+ for field,expected in [(3,[34,35]),(4,[36,37]),(3,[34,35])]:
+  mouse(60,r.bottom-289+55+field*30)
+  wait(lambda:[o for o in range(33,41) if port_mark(o)]==expected)
+ mouse(60,r.bottom-289+55+4*30)
+ wait(lambda:port_mark(36) and port_mark(37))
  if os.getenv("HF_DEMO_PNG"):
   snapshot();snapshot('window.png',frame=True)
  # Independent cursor: selection and history are not the investigation path.
