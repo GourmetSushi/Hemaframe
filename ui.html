@@ -288,6 +288,8 @@
       color: #52637a;
       font-style: normal;
     }
+    #hex [data-byte] { cursor: crosshair; }
+    #hex [data-byte]:hover { outline: 1px solid currentColor; outline-offset: -1px; }
     mark,
     button.active {
       background: var(--accent);
@@ -646,6 +648,28 @@
       }
       bytes();
     }
+    $("hex").addEventListener("click", (event) => {
+      if (!selected || !event.target.hasAttribute("data-byte") || !window.getSelection().isCollapsed) return;
+      const at = Number(event.target.dataset.byte);
+      const fields = selected.fields || [];
+      let best = -1;
+      fields.forEach((item, i) => {
+        const [, , start, length] = item;
+        if (start <= at && at < start + length && (best < 0 || length < fields[best][3])) best = i;
+      });
+      if (best >= 0) {
+        const btn = $("fields").children[best];
+        btn.click();
+        btn.scrollIntoView({block:"nearest"});
+      } else {
+        field = ["Undecoded byte", "", at, 1];
+        for (const btn of $("fields").children) {
+          btn.classList.remove("on");
+          btn.setAttribute("aria-pressed", "false");
+        }
+        bytes();
+      }
+    });
     function bytes() {
       let b = selected?.bytes || [],
         el = $("hex");
@@ -659,7 +683,7 @@
         "range",
         field
           ? `${field[0]} · bytes ${field[2]}–${field[2] + field[3] - 1}`
-          : "Frame bytes · select a field, then use ↑ or ↓",
+          : "Frame bytes · click a byte or select a field",
       );
       for (let i = offset; i < hi; i += 16) {
         let lbl = document.createElement("i");
@@ -678,8 +702,11 @@
                       ? String.fromCharCode(v)
                       : "."
                     : v.toString(16).padStart(2, "0") + " ";
-            if (field && j >= field[2] && j < field[2] + field[3]) {
-              let m = document.createElement("mark");
+            if (v !== undefined) {
+              const active = field && j >= field[2] && j < field[2] + field[3];
+              const m = document.createElement(active ? "mark" : "span");
+              m.dataset.byte = j;
+              m.title = `Inspect byte ${j}`;
               m.textContent = s;
               el.append(m);
             } else el.append(s);

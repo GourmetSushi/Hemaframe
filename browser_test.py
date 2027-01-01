@@ -16,6 +16,12 @@ with tempfile.TemporaryDirectory(
  fieldButtons[2].focus();fieldButtons[2].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
  check(document.activeElement===fieldButtons[3] && fieldButtons[3].getAttribute('aria-pressed')==='true' && fieldButtons[2].getAttribute('aria-pressed')==='false');
  check(selected.id===6);
+ const at=n=>$('hex').querySelectorAll('[data-byte="'+n+'"]');
+ check(at(36).length===2);at(36)[0].click();
+ check(field[0]==='Destination port' && at(36)[0].textContent.trim()==='00' && at(37)[0].textContent.trim()==='50');
+ check($('hex').querySelectorAll('mark').length===4);
+ at(34)[1].click();check(field[0]==='Source port' && at(36)[0].tagName!=='MARK');
+ at(0)[0].click();check(field[0]!=='Source port' && selected.id===6);
  $('newOnly').click();$('clear').click();check(!all.length && !filtered.length && $('newOnly').disabled && !$('changes').children.length);$('demoBtn').click();$('filter').value='port:53';filter();$('removeBase').click();check(filtered.length===8 && $('newOnly').disabled);$('demoBtn').click();
  let buf=demo();load(buf.slice(0,-1),'broken');check(!all.length&&$('err').textContent.length>0&&!$('hex').textContent);
  let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
