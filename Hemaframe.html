@@ -449,6 +449,12 @@
         ><button class="push" id="prev">Previous</button
         ><button id="next">Next</button>
       </div>
+      <div class="bar" style="flex-wrap:wrap">
+        <button id="saveRef" disabled>Save reference</button>
+        <select id="refs" aria-label="Saved frame references" style="max-width:100%;font:inherit;padding:6px"><option value="">No references</option></select>
+        <button id="jumpRef" disabled>Go to</button><button id="dropRef" disabled>Remove</button>
+        <small id="refNote" role="status">This file only · cleared on close</small>
+      </div>
       <section>
         <article>
           <h3 id="detail"></h3>
@@ -1036,6 +1042,7 @@ function evidence(current, baseline = null) {
       select(filtered[page]);
     }
     function select(p) {
+      set("refNote", "This file only · cleared on close");
       selected = p;
       field = null;
       offset = 0;
@@ -1107,6 +1114,7 @@ function evidence(current, baseline = null) {
       }
     });
     function bytes() {
+      $("saveRef").disabled = !field || !selected;
       let b = selected?.bytes || [],
         el = $("hex");
       el.replaceChildren();
@@ -1236,7 +1244,43 @@ function evidence(current, baseline = null) {
         if (id === epoch) set("err", "Baseline unchanged: " + err.message);
       }
     };
+    const refs = new Map();
+    function refreshRefs(key) {
+      const list = $("refs");
+      list.replaceChildren(new Option(refs.size ? `${refs.size} saved` : "No references", ""));
+      for (const [id, {p, a}] of refs) {
+        list.add(new Option(`#${p.id} · ${a[0]} · ${a[2]}–${a[2]+a[3]-1}`, id));
+      }
+      list.selectedIndex = key ? [...refs.keys()].indexOf(key)+1 : refs.size;
+      list.onchange();
+    }
+    $("refs").onchange = () => {
+      $("jumpRef").disabled = $("dropRef").disabled = !refs.has($("refs").value);
+      set("refNote", "This file only · cleared on close");
+    };
+    $("saveRef").onclick = () => {
+      if (!field || !selected) return;
+      const key = JSON.stringify([selected.id,field[0],field[2],field[3]]);
+      if (refs.size >= 32 && !refs.has(key)) return set("refNote", "32 saved · remove one first");
+      refs.set(key,{p:selected,a:field});
+      refreshRefs(key);
+    };
+    $("dropRef").onclick = () => { refs.delete($("refs").value); refreshRefs(); };
+    $("jumpRef").onclick = () => {
+      const ref = refs.get($("refs").value);
+      if (!ref) return;
+      const i = filtered.indexOf(ref.p);
+      if (i < 0) return set("refNote", "Frame hidden · adjust filters or flow");
+      page = Math.floor(i/100)*100;
+      draw(); select(ref.p);
+      const index = (ref.p.fields || []).indexOf(ref.a);
+      if (index >= 0) $("fields").children[index].click();
+      else { field=ref.a; offset=Math.floor(field[2]/512)*512; bytes(); }
+      $("rows").rows[i-page].scrollIntoView({block:"nearest"});
+      set("refNote", `Showing frame ${ref.p.id}`);
+    };
     function load(data, name) {
+      refs.clear(); refreshRefs();
       all = [];
       flow = "";
       $("filter").value = "";
