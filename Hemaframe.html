@@ -454,6 +454,7 @@
         <select id="refs" aria-label="Saved frame references" style="max-width:100%;font:inherit;padding:6px"><option value="">No references</option></select>
         <button id="jumpRef" disabled>Go to</button><button id="dropRef" disabled>Remove</button>
         <button id="reportRef" disabled>Review references</button>
+        <button id="openCitation">Check citation</button>
         <small id="refNote" role="status">This file only · cleared on close</small>
       </div>
       <section>
@@ -485,6 +486,13 @@
       or persistent storage by this page.
     </details>
   </main>
+  <dialog id="checkCitation" aria-labelledby="citationTitle" style="width:min(500px,92vw);padding:20px;border:1px solid #777">
+    <h2 id="citationTitle">Check a port citation</h2>
+    <p>Paste an HF1 code from a report. The viewer checks the open file, decoded field and port bytes locally. Filters stay in place.</p>
+    <input id="citation" aria-label="HF1 citation" placeholder="HF1:…" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box">
+    <p id="citationNote" role="status"></p>
+    <button id="verifyCitation">Check and show bytes</button> <button id="cancelCitation">Cancel</button>
+  </dialog>
   <dialog id="handoff" aria-labelledby="paperTitle" style="width:min(660px,94vw);border:1px solid #777;padding:0">
     <div class="bar"><button id="closeReport">Back to packets</button><button id="downloadReport">Save HTML</button></div>
     <div style="padding:12px 24px;color:#333;background:#f4f4f6">
@@ -1256,7 +1264,45 @@ function evidence(current, baseline = null) {
     };
     const refs = new Map();
     let captureBytes = null, digest = "", hashRequest = 0;
+    async function fingerprintOf(data) {
+      const bytes = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(bytes), x=>x.toString(16).padStart(2,"0")).join("");
+    }
+    let lookup = 0;
+    $("openCitation").onclick = () => {
+      ++lookup;
+      $("citation").value = "";
+      set("citationNote", "");
+      $("checkCitation").showModal();
+      $("citation").focus();
+    };
+    $("cancelCitation").onclick = () => $("checkCitation").close();
+    $("citation").oninput = () => { ++lookup; set("citationNote", ""); };
+    $("verifyCitation").onclick = async () => {
+      const token = ++lookup, code = $("citation").value.trim();
+      const note = text => set("citationNote", text);
+      const parts = /^HF1:([a-f0-9]{64}):([1-9][0-9]{0,4}):(src|dst):([0-9]{1,8}):([0-9]{1,5})$/.exec(code);
+      if (!parts) return note("Paste a complete HF1 code.");
+      if (!captureBytes) return note("Open the original capture first.");
+      note("Checking the open capture…");
+      const current = () => token === lookup && $("checkCitation").open && code === $("citation").value.trim();
+      let hash;
+      try { hash = await fingerprintOf(captureBytes); }
+      catch { if (current()) note("SHA-256 unavailable. Citation not checked."); return; }
+      if (!current()) return;
+      const [,expected,id,side,start,value] = parts;
+      if (hash !== expected) return note("Different capture. Open the file used for the report.");
+      const p = all.find(row=>row.id===Number(id));
+      const name = side === "src" ? "Source port" : "Destination port";
+      const a = p?.fields?.find(f=>f[0]===name && f[2]===Number(start) && f[3]===2);
+      if (!a || p.bytes[a[2]]*256+p.bytes[a[2]+1]!==Number(value)) return note("Frame, field or bytes do not match.");
+      if (!filtered.includes(p)) return note("Match hidden by the current view. Adjust filters or flow first.");
+      $("checkCitation").close();
+      showReference({p,a});
+      set("refNote", `Capture and port match · frame ${id} · bytes ${a[2]}–${a[2]+1}`);
+    };
     function resetHash() {
+      $("paper").querySelectorAll(".portCode").forEach(node=>node.remove());
       ++hashRequest;
       digest = "";
       $("expectedHash").hidden = true;
@@ -1280,14 +1326,28 @@ function evidence(current, baseline = null) {
       $("downloadReport").disabled = $("fingerprint").disabled = true;
       set("hashStatus", "Calculating locally…");
       try {
-        const bytes = await crypto.subtle.digest("SHA-256", captureBytes);
+        const hash = await fingerprintOf(captureBytes);
         if (token !== hashRequest || !$("handoff").open) return;
-        digest = Array.from(new Uint8Array(bytes), x=>x.toString(16).padStart(2,"0")).join("");
+        digest = hash;
         const line = document.createElement("p");
         line.id = "captureHash";
         line.style.cssText = "font:14px/1.5 monospace;overflow-wrap:anywhere";
         line.textContent = `Capture SHA-256: ${digest}`;
         $("paperTitle").after(line);
+        const entries = Array.from(refs.values());
+        $("paper").querySelectorAll("h2").forEach((heading,i)=>{
+          const {p,a:[name,,start,len]} = entries[i];
+          if (!["Source port","Destination port"].includes(name) || len!==2 || start<0 || start+2>p.bytes.length) return;
+          const code = document.createElement("div");
+          code.className = "portCode";
+          code.style.cssText = "overflow-wrap:anywhere;color:#484855;margin:8px 0;font:14px/1.5 monospace";
+          code.textContent = "Hemaframe → Check citation";
+          const tokenText = document.createElement("code");
+          tokenText.style.cssText = "display:block;user-select:all;color:#792038";
+          tokenText.textContent = `HF1:${digest}:${p.id}:${name==="Source port"?"src":"dst"}:${start}:${p.bytes[start]*256+p.bytes[start+1]}`;
+          code.append(tokenText);
+          heading.nextElementSibling.after(code);
+        });
         $("fingerprint").textContent = "Remove fingerprint";
         $("fingerprint").disabled = $("expectedHash").hidden = false;
         $("expectedHash").oninput();
@@ -1360,8 +1420,8 @@ function evidence(current, baseline = null) {
       refreshRefs(key);
     };
     $("dropRef").onclick = () => { refs.delete($("refs").value); refreshRefs(); };
-    $("jumpRef").onclick = () => {
-      const ref = refs.get($("refs").value);
+    $("jumpRef").onclick = () => showReference(refs.get($("refs").value));
+    function showReference(ref) {
       if (!ref) return;
       const i = filtered.indexOf(ref.p);
       if (i < 0) return set("refNote", "Frame hidden · adjust filters or flow");
@@ -1374,6 +1434,9 @@ function evidence(current, baseline = null) {
       set("refNote", `Showing frame ${ref.p.id}`);
     };
     function load(data, name) {
+      ++lookup;
+      $("openCitation").disabled = true;
+      if ($("checkCitation").open) $("checkCitation").close();
       if ($("handoff").open) $("handoff").close();
       resetHash();
       captureBytes = null;
@@ -1383,7 +1446,7 @@ function evidence(current, baseline = null) {
       $("filter").value = "";
       set("err", "");
       try {
-        if (data) { all = decode(data); captureBytes = data; }
+        if (data) { all = decode(data); captureBytes = data; $("openCitation").disabled = false; }
       } catch (e) {
         set("err", e.message);
       }
@@ -1413,7 +1476,7 @@ function evidence(current, baseline = null) {
       }
     }
     document.addEventListener("keydown", (e) => {
-      if ($("handoff").open || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ($("checkCitation").open || $("handoff").open || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "/" && e.target !== $("filter")) {
         e.preventDefault();
         $("filter").focus();

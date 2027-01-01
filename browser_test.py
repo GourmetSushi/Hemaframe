@@ -45,6 +45,15 @@ with tempfile.TemporaryDirectory(
  check(report.includes('Frame 6')&&report.includes('36–37')&&report.includes('00 50')&&report.includes('80'));
  check(!report.includes(selected.src)&&!report.includes(selected.dst)&&!report.includes('/index'));
  $('closeReport').click();check(!$('handoff').open);
+ const citation=`HF1:${hash}:6:dst:36:80`;
+ check(report.includes(citation));$('rows').rows[1].click();
+ async function follow(code){$('openCitation').click();$('citation').value=code;await $('verifyCitation').onclick();}
+ for(const bad of [citation+'x',citation.replace(hash,'0'.repeat(64)),citation.replace(':36:',':34:'),citation.replace(':80',':81'),citation.replace(':dst:',':src:')]){
+  await follow(bad);check(selected.id===2&&$('checkCitation').open);$('cancelCitation').click();
+ }
+ $('filter').value='port:53';filter();await follow(citation);check(filtered.length===2&&$('checkCitation').open);$('cancelCitation').click();
+ $('filter').value='';filter();await follow(citation);
+ check(selected.id===6&&!$('checkCitation').open&&field[2]===36&&$('hex').querySelectorAll('mark').length===4);
  at(0)[0].click();$('saveRef').click();$('reportRef').click();
  check(!$('paper').textContent.includes(hash)&&$('paper').textContent.includes('Value withheld')&&!$('paper').textContent.includes(field[1]));
  $('closeReport').click();$('dropRef').click();
