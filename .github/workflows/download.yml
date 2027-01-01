@@ -27,12 +27,13 @@ jobs:
           HF_ROWS: '250000'
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -cnotmatch '^refs/tags/v0\.5\.0-alpha\.[0-9]+$' -or $env:EXPECTED -notmatch '^[a-f0-9]{64}$') { throw 'Expected an alpha tag and SHA-256' }
+          if ($env:GITHUB_REF -cnotmatch '^refs/tags/v0\.5\.0(?:-alpha\.[0-9]+)?$' -or $env:EXPECTED -notmatch '^[a-f0-9]{64}$') { throw 'Expected a supported 0.5.0 tag and SHA-256' }
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME"
           $file = 'Hemaframe-native-windows-x64.zip'
           $zip = Join-Path $env:RUNNER_TEMP $file
           Invoke-WebRequest "$url/$file" -OutFile $zip
           $sum = Join-Path $env:RUNNER_TEMP SHA256SUMS.txt
           Invoke-WebRequest "$url/SHA256SUMS.txt" -OutFile $sum
-          if ((Get-Content -Raw $sum).Trim() -ne "$env:EXPECTED  $file" -or (Get-FileHash $zip).Hash -ne $env:EXPECTED) { throw 'Digest mismatch' }
+          $entries = @(Get-Content $sum | Where-Object { $_ -cmatch '^[a-f0-9]{64}  Hemaframe-native-windows-x64\.zip$' })
+          if ($entries.Count -ne 1 -or $entries[0] -ne "$env:EXPECTED  $file" -or (Get-FileHash $zip).Hash -ne $env:EXPECTED) { throw 'Digest mismatch' }
           python native/portable_test.py $zip $env:EXPECTED

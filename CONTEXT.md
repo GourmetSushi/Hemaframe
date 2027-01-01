@@ -10,7 +10,7 @@ The reusable Blood functions in `core/packet.blood` require no network or filesy
 
 ## The eight-packet lab
 
-Use the native development build, not alpha.21. No capture is required. All offsets below count from zero at the start of the Ethernet frame. The supplied synthetic trace illustrates evidence limits; it is not a real incident.
+Use the native 0.5.0 build, not alpha.21. No capture is required. All offsets below count from zero at the start of the Ethernet frame. The supplied synthetic trace illustrates evidence limits; it is not a real incident.
 
 1. Select frame 6, **Destination port**. The Ethernet header is 14 bytes, IPv4 here is 20, and the TCP destination port starts two bytes later. At 36–37, `00 50` means 80. The payload, not the port, shows `GET /index HTTP/1.1` and `Host: lab.example`. Click **Pin TCP**.
 2. Inspect frames 1 and 2. The UDP endpoints reverse, transaction IDs and questions match. The response has RCODE 0 and ANCOUNT `00 00` at 48–49. This is not NXDOMAIN. It did not supply an address in an answer record. A cache or hosts file could explain the request; neither is proved.

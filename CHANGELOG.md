@@ -1,6 +1,10 @@
 # Hemaframe release history
 
-## Unreleased
+## 0.5.0 · Native Windows workspace
+
+For trusted lab captures. Extract to a new folder rather than overwriting the older WinForms app. Use `hemaframe-cli.exe` instead of `FrameIndex.exe`. The desktop and CLI no longer need WebView2 or Wireshark. Live capture still needs separately installed Npcap. The standalone HTML viewer is unchanged.
+
+- Compare `demo.pcap` against the bundled `before.pcap` to find six packets on one additional connection. Reverse the files to see why the order matters.
 
 - **Resume** keeps a separate position in a pinned TCP conversation. Check unrelated traffic and press Ctrl+G to advance without stepping through your viewing history.
 

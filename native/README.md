@@ -1,4 +1,4 @@
-# Hemaframe native Windows engineering build
+# Hemaframe 0.5.0 | Windows x64
 
 ### What changed between two captures?
 
@@ -27,7 +27,7 @@ First-party application code in this target is Blood. The shell calls Windows di
 
 ## Launch
 
-Extract the ZIP and run Hemaframe.exe. The demo opens without network activity. This development build is unsigned. It is not the public 0.4 beta. Use short, trusted lab traces, local ASCII paths, and do not edit a file while it is open.
+Extract the ZIP and run Hemaframe.exe. The demo opens without network activity. This native build is unsigned. It replaces the 0.3 workbench for packet analysis. The old HTML comparison viewer remains separate. Use short, trusted lab traces, local ASCII paths, and do not edit a file while it is open.
 
 - Type a display filter and press Enter. Try `tcp && (http || frame.number >= 8)`. Draft and Invalid leave the current results in place. Ctrl+R discards the draft and restores the applied expression. Enter never applies a truncated prefix: after an input limit warning (120 printable ASCII characters), use Ctrl+R to restore or Esc to clear. Click a row, then a field or byte. Up/down navigates packets, Page Up/Down pages through the first 16 KiB of bytes. F6 toggles light/dark.
 - **Resume** (Ctrl+G, offline) advances from the pinned frame or last Resume to the next visible packet in that TCP stream. Inspecting unrelated rows and using Prev/Next do not move this position. No wrap. Unpin and pin to restart. Try pinning demo frame 6, selecting 2, then Resume to 7.
