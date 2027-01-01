@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In Compare, click Swap or press Ctrl+B to inspect packets on the other side without returning to the file picker. Esc shows the full active capture.
+
 - Compare now counts flows present in both captures and flows seen only in the baseline. If there is a baseline-only flow, it identifies the first supporting frame in that file. Use `--diff` for the expanded CLI summary; `--compare` remains compatible.
 
 ## 0.5.1 · Windows icon

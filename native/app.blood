@@ -1,3 +1,44 @@
+fn comparison_stamp(path:str) -> str needs {Win,std.sys.Fs} {
+    let digest=Vec.filled<u8>(32,0)
+    let size=try {fingerprint(path,mut digest)?} catch {_=>{0}}
+    if size==0 {return ""}
+    let stamp=""
+    for value in digest {stamp.push(hexbyte(value.to_u64()))}
+    stamp
+}
+// Read into a temporary book. A failed switch must not replace the active evidence.
+fn compare_side(mut b:Book,mut p:Panel,path:str,switching:bool) needs {Driver,Win,std.sys.Fs,std.sys.Stdio} {
+    if switching && (p.tab!=2 || p.recording) {return}
+    if switching && (!p.query.is_empty() || p.filter_issue!=0) {p.note="Clear the draft with Ctrl+R before swapping";return}
+    let handle=acquire(path)
+    if handle==0 {p.note="Comparison file unavailable";return}
+    let stamp=comparison_stamp(path)
+    if switching && (stamp.is_empty() || stamp!=p.other_stamp) {
+        let _closed=Driver.finish(handle);p.note="Comparison file changed or unverifiable. F3 to compare again.";return
+    }
+    let candidate=Book {}
+    let code=try {load(mut candidate,path)?} catch {_=>{2}}
+    if code!=0 {let _closed=Driver.finish(handle);p.note="Cannot read baseline";return}
+    let delta=FlowDelta {}
+    if switching {
+        let previous=comparison_stamp(p.path)
+        if previous.is_empty() || p.guard==0 {let _closed=Driver.finish(handle);p.note="Reopen a capture up to 256 MiB to swap";return}
+        delta=compare_books(mut candidate,b)
+        p.other_path=p.path.clone();p.other_stamp=previous.clone();p.swapped= !p.swapped
+        unlock(mut p);p.guard=handle;p.path=path.clone();b=move candidate
+        p.pin="-";p.resume_frame=0;p.pin_ready=false;p.pin_rows.clear();p.field=4
+    } else {
+        let _closed=Driver.finish(handle)
+        delta=compare_books(mut b,candidate)
+        p.other_path=path.clone();p.other_stamp=stamp.clone();p.swapped=false
+    }
+    let side=if p.swapped {"Baseline only"} else {"Original only"}
+    let other=if p.swapped {"Original only"} else {"Baseline only"}
+    let warning=if delta.partial {"Partial | "} else {""}
+    let source=if delta.prior==0 {""} else {" (frame ${delta.prior})"}
+    p.delta_line="${warning}$side ${delta.added}    Both ${delta.shared}    $other ${delta.missing}$source"
+    p.tab=2;p.filter_issue=0;p.query="";p.applied="";p.page=0;p.note="Compare   $side   ${describe_diff(delta)}";bytes_for(mut p,b)
+}
 fn unlock(mut p:Panel) needs {Driver} {
     if p.guard!=0 {let _closed=Driver.finish(p.guard);p.guard=0}
 }
@@ -410,6 +451,7 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
             }
             dirty=true;continue
         }
+        if msg==258 && key==2 {let other=p.other_path.clone();compare_side(mut b,mut p,other,true);dirty=true;continue}
         if msg==258 && key==7 && !p.recording {resume_pin(mut b,mut p);dirty=true;continue}
         if msg==258 && key==16 && !p.recording {toggle_pin(mut p,b);dirty=true;continue}
         if msg==258 {
@@ -553,20 +595,12 @@ fn desktop(path:str,target:str,rule:str) -> u8 needs {Win,Driver,std.Unsafe,std.
                 if !chosen.is_empty() {open_book(mut b,mut p,chosen,false)}
                 dirty=true;continue
             }
+            if action==3 && p.tab==2 {let other=p.other_path.clone();compare_side(mut b,mut p,other,true);dirty=true;continue}
             if msg==256 && key==114 || action==3 {
                 if live.handle!=0 {p.note="Stop recording before choosing a baseline"}
                 else {
                     let baseline=pick_file(hwnd,false)
-                    if !baseline.is_empty() {
-                        let delta=compare(mut b,baseline)
-                        if delta.summary.is_empty() {p.note="Cannot read baseline"} else {
-                            let detail=describe_diff(delta)
-                            let warning=if delta.partial {"Partial | "} else {""}
-                            let source=if delta.prior==0 {""} else {" (baseline frame ${delta.prior})"}
-                            p.delta_line="${warning}Flows: current only ${delta.added}    Both ${delta.shared}    Baseline only ${delta.missing}$source"
-                            p.tab=2;p.filter_issue=0;p.query="";p.applied="";p.page=0;p.note="Compare   $detail    Esc to leave";bytes_for(mut p,b)
-                        }
-                    }
+                    if !baseline.is_empty() {compare_side(mut b,mut p,baseline,false)}
                 }
                 dirty=true;continue
             }

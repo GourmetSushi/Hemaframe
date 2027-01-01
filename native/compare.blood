@@ -8,6 +8,9 @@ fn compare(mut current:Book,path:str) -> FlowDelta needs {std.sys.Fs,std.sys.Std
     let baseline=Book {}
     let status=try {load(mut baseline,path)?} catch {_=>{2}}
     if status!=0 {return FlowDelta {}}
+    compare_books(mut current,baseline)
+}
+fn compare_books(mut current:Book,baseline:Book) -> FlowDelta {
     let excluded:u64=0
     let skipped:u64=0
     let known=Map.new<str,u64>()

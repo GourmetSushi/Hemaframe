@@ -29,7 +29,9 @@ First-party application code in this target is Blood. The shell calls Windows di
 
 `hemaframe-cli.exe before.pcap --diff demo.pcap` reports zero current-only flows, one shared flow and one baseline-only flow starting at **baseline frame 3**. The first filename is the current capture. `--compare` keeps its original output; `--diff` appends `shared_flows`, `baseline_only` and `first_baseline`. A zero frame number means no match. `frames` and `first` refer only to current-only packets.
 
-F3 shows the same counts. The list always contains current-only packets. For the reverse evidence, open the baseline with F4 and compare against the original file. The comparison uses both complete indexed files, not the active display filter. Partial means some records lacked a usable tuple. Neither absence nor presence proves that a service stopped or started.
+F3 starts with packets unique to the original capture. Click Swap or press Ctrl+B to see packets unique to the baseline, starting at the first supporting frame. Swap again to go back. Each switch resets selection and clears TCP pins. Esc shows all packets in the file you are currently viewing. F3 starts a fresh comparison from that file.
+
+Swap reads the other capture again and checks its SHA-256 against the earlier read. Use trusted local paths and files up to 256 MiB each. If the other file changed, the current view stays open. This check does not protect against malicious path redirection. The comparison uses both complete indexed files, not the active display filter. Partial means some records lacked a usable tuple. Neither absence nor presence proves that a service stopped or started.
 
 ## Launch
 
