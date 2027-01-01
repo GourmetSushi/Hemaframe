@@ -1,4 +1,6 @@
-# <img src="native/mark.png" width="44" height="44" align="absmiddle" alt=""> Hemaframe
+<img src="native/mark.png" width="72" height="72" align="right" alt="Hemaframe packet mark">
+
+# Hemaframe
 
 **Compare two packet captures. Find a new connection. Check the bytes.**
 
