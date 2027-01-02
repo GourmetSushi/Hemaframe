@@ -4,7 +4,10 @@ if not __debug__:raise RuntimeError('Assertions required')
 exe=Path(sys.argv[1]).resolve();demo=exe.parent/'demo.pcap'
 def call(*args,code=0):
  r=subprocess.run([exe,*args],capture_output=True,timeout=15)
- assert r.returncode==code,(r.returncode,r.stdout[:200],r.stderr[:200]);return r.stdout.decode().strip()
+ assert r.returncode==code,(r.returncode,r.stdout[:200],r.stderr[:200])
+ if code and args[1] in ('--diff','--compare'):
+  assert r.stdout==b'',('unexpected comparison output',r.stdout[:200])
+ return r.stdout.decode().strip()
 with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
  ref=Path(tmp)/'before.pcap';data=demo.read_bytes();ref.write_bytes(data[:198]);
  # Neither side may yield a plausible difference from a valid prefix.
@@ -12,7 +15,8 @@ with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
  for fragment in (data[:23],data[:198+8],data[:-1]):
   broken.write_bytes(fragment)
   for left,right in ((demo,broken),(broken,demo)):
-   assert call(left,'--diff',right,code=2)==''
+   for mode in ('--diff','--compare'):
+    call(left,mode,right,code=2)
  # Session ceiling must reject excess data, not silently return a prefix.
  edge=Path(tmp)/'cap.pcap'; row=struct.pack('<IIII',0,0,1,1)+b'x'
  full=data[:24]+row*250000
