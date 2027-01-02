@@ -128,6 +128,14 @@ with tempfile.TemporaryDirectory(
  check(exported.body.textContent.includes('Value withheld') && !exported.body.textContent.includes('lab.example'));
  await $('fingerprint').onclick();check(!$('paper').querySelector('.portCode')&&!$('paper').textContent.includes(hash));
  $('closeReport').click();$('demoBtn').click();$('rows').rows[1].click();
+ async function restoreCodes(value){
+   $('openCitation').click();$('citation').value=value;await $('restoreCitations').onclick();
+ }
+ $('filter').value='port:53';filter();
+ await restoreCodes(batch.replace(':34:53',':34:54'));check(!refs.size && $('checkCitation').open);$('cancelCitation').click();
+ await restoreCodes(batch);check(refs.size===2 && !$('checkCitation').open && filtered.length===2 && selected.id===1);
+ await restoreCodes(batch);check(refs.size===2 && $('refs').options.length===3);
+ $('filter').value='';filter();
  await follow(group.textContent);check($('citationResults').children.length===2);
  $('citationResults').firstChild.click();check(selected.id===6 && field[2]===36 && at(37)[0].tagName==='MARK');
  await follow(group.textContent);$('citationResults').lastChild.click();check(selected.id===2 && field[2]===34 && at(35)[0].tagName==='MARK');
@@ -139,7 +147,14 @@ with tempfile.TemporaryDirectory(
  check(!digest && refs.size===0 && selected.id===1 && !$('handoff').open);
  check(saveButton.disabled && !$('paper').textContent);
  let buf=demo();load(buf.slice(0,-1),'broken');check(!all.length&&$('err').textContent.length>0&&!$('hex').textContent);
- let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');grid.focus();jump('End',128);jump('Home',1);$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
+ let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');
+ await restoreCodes(batch);check(!refs.size && $('citationNote').textContent.includes('different capture'));$('cancelCitation').click();
+ const manyHash=await fingerprintOf(joined);
+ const tokens=all.slice(0,33).map(p=>{const a=p.fields.find(f=>f[0]==='Destination port');return `HF1:${manyHash}:${p.id}:dst:${a[2]}:${p.bytes[a[2]]*256+p.bytes[a[2]+1]}`});
+ await restoreCodes(tokens.slice(0,31).join('\\n'));check(refs.size===31);
+ const originalKeys=[...refs.keys()].join();
+ await restoreCodes(tokens.slice(31).join('\\n'));check($('citationNote').textContent.includes('32') && [...refs.keys()].join()===originalKeys);$('cancelCitation').click();
+ grid.focus();jump('End',128);jump('Home',1);$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
  })();</script>"""
     path.write_text(
         Path("Hemaframe.html")

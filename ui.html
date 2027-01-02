@@ -506,7 +506,7 @@
     <textarea id="citation" rows="5" aria-label="HF1 citations, one per line" placeholder="One HF1 code per line (up to 32)" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;resize:vertical"></textarea>
     <div id="citationResults" style="display:grid;gap:4px;max-height:30vh;overflow:auto"></div>
     <p id="citationNote" role="status"></p>
-    <button id="verifyCitation">Check citations</button> <button id="cancelCitation">Cancel</button>
+    <button id="verifyCitation">Check citations</button> <button id="restoreCitations">Restore references</button> <button id="cancelCitation">Cancel</button>
   </dialog>
   <dialog id="handoff" aria-labelledby="paperTitle" style="width:min(660px,94vw);border:1px solid #777;padding:0">
     <div class="bar"><button id="closeReport">Back to packets</button><button id="downloadReport">Save HTML</button></div>
@@ -850,7 +850,9 @@
     };
     $("cancelCitation").onclick = () => $("checkCitation").close();
     $("citation").oninput = () => { ++lookup; $("citationResults").replaceChildren(); set("citationNote", ""); };
-    $("verifyCitation").onclick = async () => {
+    $("verifyCitation").onclick = () => checkCodes(false);
+    $("restoreCitations").onclick = () => checkCodes(true);
+    async function checkCodes(restore) {
       const token = ++lookup, code = $("citation").value.trim();
       const note = text => set("citationNote", text);
       const results = $("citationResults");
@@ -876,6 +878,21 @@
         const a = p?.fields?.find(f=>f[0]===name && f[2]===Number(start) && f[3]===2);
         if (!a || p.bytes[a[2]]*256+p.bytes[a[2]+1]!==Number(value)) return note(`Line ${line}: frame, field or bytes do not match.`);
         matches.push({p,a,name,value});
+      }
+      if (restore) {
+        const staged = new Map(refs);
+        let key;
+        for (const {p,a} of matches) {
+          key = JSON.stringify([p.id,a[0],a[2],a[3]]);
+          staged.set(key,{p,a});
+        }
+        if (staged.size > 32) return note("More than 32 references. Remove some first. Nothing changed.");
+        const added = staged.size - refs.size;
+        for (const [id,ref] of staged) refs.set(id,ref);
+        refreshRefs(key);
+        $("checkCitation").close();
+        set("refNote", `${added} added · ${refs.size} saved for this session`);
+        return;
       }
       function openMatch({p,a}) {
         if (!current()) return;

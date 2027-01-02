@@ -144,7 +144,7 @@ Ask: “Compare protocol counts. Cite the first HTTP frame and give the offset a
 
 In the standalone [comparison viewer](Hemaframe.html), select a source or destination port and choose **Save reference**. Repeat as needed, then choose **Review references → Include capture SHA-256 → Save HTML**. The fingerprint is optional and can link reports about the same file.
 
-The recipient opens the original capture separately, chooses **Check citation**, and pastes the report’s entire HF1 block. Hemaframe checks up to 32 distinct codes before navigating. A mismatched line stops the batch. A match checks the capture fingerprint, frame, port field and two bytes, not the author or the application behind the port. With **Load demo**, try frame 6, destination port 80 (bytes 36–37), and frame 2, source port 53 (bytes 34–35).
+The recipient opens the original capture separately, chooses **Check citation**, and pastes the report’s entire HF1 block. Hemaframe checks up to 32 distinct codes before navigating. Choose **Restore references** to merge verified port references into this session without changing the filter or selected packet. Existing entries are counted once. If the combined list exceeds 32, nothing is added. This does not import notes or save a case history. A mismatched line stops the batch. A match checks the capture fingerprint, frame, port field and two bytes, not the author or the application behind the port. With **Load demo**, try frame 6, destination port 80 (bytes 36–37), and frame 2, source port 53 (bytes 34–35).
 
 ### Comparison viewer and MCP limits
 
