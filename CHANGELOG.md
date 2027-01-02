@@ -1,6 +1,10 @@
 # Hemaframe release history
 
-## Unreleased
+## 0.6.0 · Evidence handoff
+
+- Save field references in the offline viewer, export a printable report and optionally include the capture fingerprint. Reopen the original capture to check or restore up to 32 port references. The native desktop accepts one `--cite` reference at launch. Neither mode verifies the author.
+- Compare shared and one-sided flows in the viewer. Frames without a usable TCP or UDP pair are counted separately. DNS response headers expose the reply code and declared answer count.
+- Navigate filtered rows with Home and End. Inspect the field behind a byte in the hex or ASCII pane. Selected bytes and invalid filters stay distinguishable in forced colors.
 
 - Native MCP frame evidence includes address and port byte ranges, without field values. Added an offline [Singapore triage pack](SINGAPORE.md) for manual review.
 

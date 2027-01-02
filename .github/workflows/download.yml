@@ -27,7 +27,7 @@ jobs:
           HF_ROWS: '250000'
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -cnotmatch '^refs/tags/v0\.5\.(?:0(?:-alpha\.[0-9]+)?|1)$' -or $env:EXPECTED -notmatch '^[a-f0-9]{64}$') { throw 'Expected a supported 0.5.x tag and SHA-256' }
+          if ($env:GITHUB_REF -cnotmatch '^refs/tags/v0\.(?:5\.(?:0(?:-alpha\.[0-9]+)?|1)|6\.0)$' -or $env:EXPECTED -notmatch '^[a-f0-9]{64}$') { throw 'Expected a supported release tag and SHA-256' }
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME"
           $file = 'Hemaframe-native-windows-x64.zip'
           $zip = Join-Path $env:RUNNER_TEMP $file
