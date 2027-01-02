@@ -83,7 +83,7 @@ fn reply(line:[u8],b:Book,mut phase:u64) -> str {
     let params=prop(obj,"params")
     let result=if method=="initialize" && phase==0 {
         phase=1
-        r#"{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"hemaframe-blood","version":"0.6.0-dev"}}"#
+        r#"{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"hemaframe-blood","version":"0.6.0"}}"#
     } else if method=="ping" {"{}"}
     else if phase==2 && method=="tools/list" {tools()}
     else if phase==2 && method=="tools/call" {evidence(b,params)}

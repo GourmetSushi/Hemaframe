@@ -1,4 +1,4 @@
-// HFI9: explicit Windows user-bound sidecars, never consulted by MCP or ordinary open.
+// HFIA: explicit Windows user-bound sidecars, never consulted by MCP or ordinary open.
 // Windows XPRESS Huffman buffer mode. Unpack only after user-scope DPAPI succeeds.
 fn hfi_pack(data:[u8],encode:bool) -> Vec<u8> needs {Win} {
     let ctx:u64=0
@@ -93,7 +93,7 @@ fn envelope_sum(data:[u8],mut digest:Vec<u8>) -> bool needs {Win} {
 }
 fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} {
     let data=Vec.new<u8>()
-    hfi_num(mut data,0x39494648)
+    hfi_num(mut data,0x41494648)
     for byte in digest {data.push(byte)}
     hfi_num(mut data,b.rows.len())
     for row in b.rows {
@@ -150,7 +150,7 @@ fn save_rows(b:Book,path:str,digest:[u8]) -> bool needs {Win,Driver,std.Unsafe} 
     Win.publish_index(z(temp),z(path))!=0
 }
 fn restore_rows(mut b:Book,data:[u8],digest:[u8],size:u64) -> bool {
-    if data.len()<40 || u32at(data,0,true)!=0x39494648 {return false}
+    if data.len()<40 || u32at(data,0,true)!=0x41494648 {return false}
     for i in 0..32 {if data[i+4]!=digest[i] {return false}}
     let count=u32at(data,36,true)
     if count>250000 {return false}

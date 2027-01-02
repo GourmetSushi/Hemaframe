@@ -1,4 +1,4 @@
-# Hemaframe 0.6.0-dev | Windows x64
+# Hemaframe 0.6.0 | Windows x64
 
 ### Check a port citation (development)
 
@@ -177,7 +177,7 @@ First-observed order. Bars show relative counts. Maximum 32,768 groups per view;
 
 ## DNS metadata
 
-Try `hemaframe-cli.exe demo.pcap -Y "dns.flags.response == 1" -T fields -e frame.number -e dns.id -e dns.qry.type -e dns.count.answers`. The desktop filter, CLI and indexed queries use the same metadata. IDs display in hexadecimal; use decimal comparisons. Flags use 0 or 1. `dns.flags.rcode` is present only on responses. Other fields: `dns.flags.opcode`, `dns.flags.truncated`, `dns.count.queries`, `dns.count.auth_rr`, `dns.count.add_rr`. The HFI9 format preserves the fields without storing names or answer data.
+Try `hemaframe-cli.exe demo.pcap -Y "dns.flags.response == 1" -T fields -e frame.number -e dns.id -e dns.qry.type -e dns.count.answers`. The desktop filter, CLI and indexed queries use the same metadata. IDs display in hexadecimal; use decimal comparisons. Flags use 0 or 1. `dns.flags.rcode` is present only on responses. Other fields: `dns.flags.opcode`, `dns.flags.truncated`, `dns.count.queries`, `dns.count.auth_rr`, `dns.count.add_rr`. Older HFI9 indexes predate snapshot validation. Open the original file without the index and keep the old sidecar separate before rebuilding. The HFIA format preserves the fields without storing names or answer data.
 
 Partial RFC 1035 support: UDP port 53, exactly one uncompressed question, up to 512 resource records. Owner names may point to question label boundaries. Record lengths and IN A/AAAA sizes are checked. Other RDATA is opaque. Unsupported layouts and incomplete records can remain UDP, including truncated replies. No TCP DNS, EDNS extended response code, or general compression chains. No hostname or address-record export. `python core/dns_test.py CLI TSHARK` compares generated queries and responses and checks malformed records separately.
 

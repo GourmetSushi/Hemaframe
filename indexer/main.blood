@@ -90,6 +90,7 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
     let flows=Tracker {ids:Map.new<str,u64>(),starts:Map.new<str,str>()}
     let clocks=Vec.new<Clock>()
     let links=Vec.new<u32>()
+    let snaps=Vec.new<u64>()
     let size=std.sys.Fs.size(fd)?
     if limit>size { return 2 }
     if limit>0 { size=limit }
@@ -103,6 +104,9 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
     if !ng {
         if !le && magic!=0xa1b2c3d4 && magic!=0xa1b23c4d { return 2 }
         if u16(buf,4,le)!=2 || u16(buf,6,le)!=4 { return 2 }
+        let snap=u32at(buf,16,le)
+        if snap==0 { return 2 }
+        snaps.push(snap)
         links.push(u16(buf,20,le).to_u32())
         if !le { links[0]=u16(buf,22,le).to_u32() }
         at=24
@@ -134,7 +138,7 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
                 stamp="${sec*1000000+us}"
             }
             cap=u32at(buf,i+8,le)
-            if cap>size-at-16 || cap>u32at(buf,i+12,le) { return 2 }
+            if cap>snaps[0] || cap>size-at-16 || cap>u32at(buf,i+12,le) { return 2 }
             offset=at+16
             at=offset+cap
         } else {
@@ -145,6 +149,7 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
                 le=bom==0x4d3c2b1a
                 interfaces=0
                 links.clear()
+                snaps.clear()
                 clocks.clear()
             }
             let length=u32at(buf,i+4,le)
@@ -161,6 +166,7 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
                 if length<20 { return 2 }
                 if interfaces>=65536 { return 2 }
                 links.push(u16(buf,i+8,le).to_u32())
+                snaps.push(u32at(buf,i+12,le))
                 if mode=="--inspect" || mode=="--session" {
                     if length>65556 {clocks.push(Clock {valid:false})}
                     else if i+length<=buf.len() {clocks.push(interface_clock(buf.view_of()[i+16..i+length-4],le))}
@@ -177,6 +183,7 @@ fn index(mut book:Book,fd:std.os.Fd, mode:str, expr:str, limit:u64) -> u8 needs 
                 interface_id=iface
                 cap=u32at(buf,i+20,le)
                 if iface>=interfaces || cap>length-32 || cap>u32at(buf,i+24,le) { return 2 }
+                if snaps[iface]!=0 && cap>snaps[iface] { return 2 }
                 if mode=="--inspect" || mode=="--session" {
                     stamp=packet_time(clocks[iface],u32at(buf,i+12,le)*4294967296+u32at(buf,i+16,le))
                 }

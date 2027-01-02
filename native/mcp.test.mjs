@@ -42,8 +42,13 @@ try {
   const header=Buffer.alloc(16);header.writeUInt32LE(packet.length,8);header.writeUInt32LE(packet.length,12);
   return Buffer.concat([header,packet]);
  });
- writeFileSync(file,Buffer.concat([src.subarray(0,24),...records]));
+ writeFileSync(file,Buffer.concat([src.subarray(0,24),...records,...Array(63).fill(records[0])]));
  await check.connect(new StdioClientTransport({command:exe,args:['--mcp',file]}),{timeout:4500});
+ const capped=await check.callTool({name:'filter_frames',arguments:{filter:'tcp'}});
+ const list=JSON.parse(capped.content[0].text);
+ assert.equal(list.matched,65);
+ assert.deepEqual(list.frames,[1,2,...Array.from({length:62},(_,i)=>i+4)]);
+ assert.ok((await check.callTool({name:'filter_frames',arguments:{filter:'tcp',path:'other.pcap'}})).isError);
  const ranges=async number=>JSON.parse((await check.callTool({name:'frame_evidence',arguments:{number}})).content[0].text).headerRanges;
  assert.deepEqual(await ranges(1),{'ip.src':[30,4],'ip.dst':[34,4],'tcp.srcport':[42,2],'tcp.dstport':[44,2]});
  assert.deepEqual(await ranges(2),{'ipv6.src':[22,16],'ipv6.dst':[38,16],'tcp.srcport':[54,2],'tcp.dstport':[56,2]});

@@ -7,6 +7,12 @@ def call(*args,code=0):
  assert r.returncode==code,(r.returncode,r.stdout[:200],r.stderr[:200]);return r.stdout.decode().strip()
 with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
  ref=Path(tmp)/'before.pcap';data=demo.read_bytes();ref.write_bytes(data[:198]);
+ # Session ceiling must reject excess data, not silently return a prefix.
+ edge=Path(tmp)/'cap.pcap'; row=struct.pack('<IIII',0,0,1,1)+b'x'
+ full=data[:24]+row*250000
+ edge.write_bytes(full);assert 'current_excluded=250000' in call(edge,'--diff',ref)
+ edge.write_bytes(full+row);call(edge,'--diff',ref,code=4)
+ edge.write_bytes(full+row[:8]);call(edge,'--diff',ref,code=2)
  assert call(demo,'--compare',ref)=='new_flows=1 frames=6 first=3'
  assert call(demo,'--compare',demo)=='new_flows=0 frames=0 first=0'
  def diff(current,old,new,n,first,shared,missing,prior,warning=''):
