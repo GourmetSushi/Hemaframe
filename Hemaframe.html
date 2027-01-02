@@ -623,6 +623,15 @@ function decode(a) {
   if (!frames.length) throw Error("No supported packet records");
   return frames;
 }
+// Header evidence only. Without walking OPT records we cannot infer extended RCODE.
+function dnsSummary(flags, answers, additional) {
+  const low = flags & 15, opcode = (flags >> 11) & 15;
+  const status = opcode || additional ? `Header RCODE ${low}` :
+    ({0:"NOERROR", 2:"SERVFAIL", 3:"NXDOMAIN"})[low] || `RCODE ${low}`;
+  return [status, `${answers} answer${answers === 1 ? "" : "s"} declared`,
+    flags & 512 ? "truncated" : "", opcode ? `opcode ${opcode}` : "",
+    additional ? "extended code not checked" : ""].filter(Boolean).join(" · ");
+}
 function packet(b, link, time, total, id) {
   new Uint8Array(wasm.memory.buffer, ptr, b.length).set(b);
   const layer = (x) => wasm.layer(ptr, b.length, link, x),
@@ -813,6 +822,10 @@ function packet(b, link, time, total, id) {
     if (!q.length) q.push(".");
     p.proto = "DNS";
     p.info = (b[body + 2] & 128 ? "Response " : "Query ") + q.join(".");
+    if (b[body + 2] & 128) {
+      f("Header RCODE", b[body + 3] & 15, body + 3, 1);
+      p.info += " · " + dnsSummary(u(body + 2), u(body + 6), u(body + 10));
+    }
     f("DNS ID", u(body), body, 2);
     f("Question", q.join("."), body + 12, i - body - 11);
   }

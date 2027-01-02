@@ -10,13 +10,19 @@ with tempfile.TemporaryDirectory(
     js = """<script>(async()=>{
  function check(ok){if(!ok)throw Error('UI test failed')}
  check(all.length===8);
+ check(document.querySelector('#rows').rows[1].title || document.querySelector('#rows').rows[1].lastElementChild.title);
  const grid=$('grid');grid.focus();
  function jump(key,id){
    const e=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true});grid.dispatchEvent(e);
    const current=$('rows').querySelectorAll('tr[aria-current="true"]');
    check(grid.getAttribute("aria-label").includes(`frame ${id}.`) && e.defaultPrevented && document.activeElement===grid && selected.id===id && current.length===1 && Number(current[0].cells[0].textContent)===id);
  }
- jump('End',8);jump('Home',1);
+ jump('End',8);jump('Home',1);jump('ArrowDown',2);
+ check($('rows').rows[1].textContent.includes('NOERROR · 0 answers declared'));
+ const dnsField=name=>Array.from($('fields').children).find(b=>b.textContent.startsWith(name));
+ dnsField('Header RCODE').click();check(field[2]===45 && field[3]===1 && $('hex').querySelector('mark[data-byte="45"]'));
+ dnsField('Answers').click();check(field[2]===48 && field[3]===2 && $('hex').querySelector('mark[data-byte="49"]'));
+ grid.focus();jump('Home',1);
  $('filter').value='port:53';filter();jump('End',2);jump('Home',1);$('filter').value='';filter();
  check($('compare') && $('changes'));$('newOnly').click();check(filtered.length===6 && selected.id===3);$('newOnly').click();$('changes').querySelector('[data-frame=\"6\"]').click();check(selected.id===6);document.dispatchEvent(new KeyboardEvent('keydown',{key:'/'}));check(document.activeElement===$('filter'));$('filter').value='port:65536';filter();check(!filtered.length&&$('err').textContent);$('filter').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));check(filtered.length===8&&!$('err').textContent);$('filter').value='port:53';filter();check(filtered.length===2);
  $('flow').click();check(filtered.length===2);$('flow').click();check(filtered.length===8);

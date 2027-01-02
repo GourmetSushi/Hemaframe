@@ -49,6 +49,22 @@ assert.equal(x.packet(ipv6, 101, 0, 48, 1).proto, "IPv6");
 let arp = new Uint8Array(42);
 arp.set([8, 6, 0, 1, 8, 0, 6, 4], 12);
 assert.equal(x.packet(arp, 1, 0, 42, 1).proto, "ARP");
+// Response interpretation must stay tied to the header, not guess why TCP followed.
+function response(flags, additional=0) {
+  const bytes=sample[1].bytes.slice();
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+  view.setUint16(44,flags);view.setUint16(52,additional);
+  return x.packet(bytes,1,0,bytes.length,2);
+}
+const empty=response(0x8180), nx=response(0x8183);
+assert.match(empty.info,/NOERROR.*0 answer/i);
+assert.match(nx.info,/NXDOMAIN/);
+assert.match(response(0x8380).info,/truncat/i);
+assert.match(response(0x8182).info,/SERVFAIL/);
+assert.doesNotMatch(response(0x8180,1).info,/NOERROR/);
+assert.doesNotMatch(response(0x8980).info,/NOERROR/);
+assert.deepEqual(Array.from(nx.fields.find(f=>f[0]==='Header RCODE').slice(1)),['3',45,1]);
+assert.equal(sample[0].fields.some(f=>f[0]==='Header RCODE'),false);
 let seed = 471;
 for (let i = 0; i < 1000; i++) {
   let frame = new Uint8Array(i % 128);
