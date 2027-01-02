@@ -380,6 +380,13 @@
     .field.on {box-shadow:inset 4px 0 var(--accent);padding-left:12px}
     .field:focus-visible {outline:2px solid #253952;outline-offset:-2px}
     tr.on td:first-child {box-shadow:inset 4px 0 var(--accent)}
+    @media (forced-colors: active) {
+      tr.on td:first-child, .field[aria-pressed=true] {text-decoration:underline double}
+      tr.on td, .field[aria-pressed=true], mark {background:Highlight;color:HighlightText}
+      mark {outline:1px solid CanvasText;outline-offset:1px}
+      input[aria-invalid=true] {border-style:dashed;border-color:CanvasText}
+      #grid:focus-visible, .field:focus-visible {outline:2px solid Highlight;outline-offset:-2px}
+    }
   </style>
   <header>
     <img width="34" height="34" src="data:image/png;base64,MARK64" alt="">
@@ -423,7 +430,7 @@
       <nav>
         <input
           type="search"
-          id="filter"
+          id="filter" aria-describedby="err"
           maxlength="256"
           aria-label="Filter packets"
           placeholder="Try port:53, proto:tcp, ip:192.0.2.1 or text…"
