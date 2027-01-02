@@ -7,6 +7,12 @@ def call(*args,code=0):
  assert r.returncode==code,(r.returncode,r.stdout[:200],r.stderr[:200]);return r.stdout.decode().strip()
 with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp:
  ref=Path(tmp)/'before.pcap';data=demo.read_bytes();ref.write_bytes(data[:198]);
+ # Neither side may yield a plausible difference from a valid prefix.
+ broken=Path(tmp)/'broken.pcap'
+ for fragment in (data[:23],data[:198+8],data[:-1]):
+  broken.write_bytes(fragment)
+  for left,right in ((demo,broken),(broken,demo)):
+   assert call(left,'--diff',right,code=2)==''
  # Session ceiling must reject excess data, not silently return a prefix.
  edge=Path(tmp)/'cap.pcap'; row=struct.pack('<IIII',0,0,1,1)+b'x'
  full=data[:24]+row*250000
