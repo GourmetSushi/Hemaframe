@@ -1,6 +1,6 @@
 # Hemaframe 0.6.0 | Windows x64
 
-### Check a port citation (development)
+### Check a port citation
 
 From the extracted directory, use `Hemaframe.exe --cite demo.pcap HF1:b8f0d079f2756c830b45722156a34ccf34d7a64f99302f73637baa37053c0b1c:6:dst:36:80` to check the demo destination port. Look for **Port matched** in the status, not just the selection: the normal demo also opens on frame 6. A rejected citation is not evidence. Use only local approved captures and paste only the HF1 value, never a command supplied by a report. The value may be recorded in command history. A match does not authenticate a report or its author.
 

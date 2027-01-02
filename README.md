@@ -38,6 +38,31 @@ Moving from 0.3? Extract into a fresh folder. Use `hemaframe-cli.exe` instead of
 
 </details>
 
+### Check a port finding from a report
+
+In the standalone [comparison viewer](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/Hemaframe.html), select a source or destination port and choose **Save reference**. Repeat as needed, then choose **Review references → Include capture SHA-256 → Save HTML**. The fingerprint is optional and can link reports about the same file.
+
+The recipient opens the original capture separately, chooses **Check citation**, and pastes the report’s entire HF1 block. Hemaframe checks up to 32 distinct codes before navigating. Choose **Restore references** to merge verified port references into this session without changing the filter or selected packet. Existing entries are counted once. If the combined list exceeds 32, nothing is added. This does not import notes or save a case history. A mismatched line stops the batch. A match checks the capture fingerprint, frame, port field and two bytes, not the author or the application behind the port. With **Load demo**, try frame 6, destination port 80 (bytes 36–37), and frame 2, source port 53 (bytes 34–35).
+
+To check one port in the Windows app, run this in the extracted folder with the bundled synthetic capture:
+
+```powershell
+.\Hemaframe.exe --cite demo.pcap HF1:b8f0d079f2756c830b45722156a34ccf34d7a64f99302f73637baa37053c0b1c:6:dst:36:80
+```
+
+Check for **Port matched** and inspect `00 50` at offsets 36–37. The demo starts on frame 6 even without a citation, so selection alone is not a successful check.
+
+### Standalone viewer limits
+
+The viewer compares bidirectional TCP and UDP endpoint pairs, not connection lifetimes. **Show current only** isolates packets whose pair was not in the baseline. The sidebar counts shared and baseline-only pairs separately, and lists frames without a usable pair (including other protocols). If the baseline has no comparable pairs, the action is disabled. These counts describe the supplied files, not when a service started or stopped.
+
+For a local build, `node build.mjs --check` compares the standalone HTML byte for byte with its inputs without rewriting it. Run `node build.mjs` to regenerate it intentionally.
+
+- Small captures: up to 32 MiB, 30,000 packets, 256 KiB per packet and 100,000 blocks. Parsing is synchronous. Use a dedicated analyzer for large files, live capture, stream reconstruction or decryption.
+- Classic pcap and pcapng enhanced/obsolete packet blocks. Simple packet blocks are unsupported. Not a file validator. Ethernet/VLAN and raw IP (101); partial ARP, IPv4/6, ICMP, TCP and UDP. Blood recognizes uncompressed DNS questions, DHCPv4 message types, HTTP/1 first lines and complete TLS record headers within a TCP segment. Labels are heuristic. No TLS decryption. No checksum verification. The synthetic demo is for exploring the UI, not replay.
+- The viewer has no upload feature or remote dependencies. Use a trusted browser profile. JSON exports contain addresses and summaries, which may be sensitive even without raw packets. Do not attach real private captures to bug reports. Use minimal synthetic examples with expected and observed behavior.
+
+
 ### Follow a stream or check an agent's answer
 
 Select frame 6 and press **F2** to isolate the stream. Press **F2** again offline to [reassemble both directions](native/README.md#tcp-evidence), then Enter to inspect a contributing frame.
@@ -140,29 +165,6 @@ Ask: “Compare protocol counts. Cite the first HTTP frame and give the offset a
 - `frame_evidence` takes a 1-based packet number and returns protocol, length and zero-based field ranges. No tool accepts a file path or returns payloads, field values, addresses or raw text. The operator selects the files at startup. The server is not a sandbox for other tools in your agent.
 - Even counts and lengths may be sensitive. Use a trusted local client for private data. Cloud agents may send tool results to their provider.
 
-### Check a port finding from a report
-
-In the standalone [comparison viewer](https://github.com/GourmetSushi/Hemaframe/releases/latest/download/Hemaframe.html), select a source or destination port and choose **Save reference**. Repeat as needed, then choose **Review references → Include capture SHA-256 → Save HTML**. The fingerprint is optional and can link reports about the same file.
-
-The recipient opens the original capture separately, chooses **Check citation**, and pastes the report’s entire HF1 block. Hemaframe checks up to 32 distinct codes before navigating. Choose **Restore references** to merge verified port references into this session without changing the filter or selected packet. Existing entries are counted once. If the combined list exceeds 32, nothing is added. This does not import notes or save a case history. A mismatched line stops the batch. A match checks the capture fingerprint, frame, port field and two bytes, not the author or the application behind the port. With **Load demo**, try frame 6, destination port 80 (bytes 36–37), and frame 2, source port 53 (bytes 34–35).
-
-To check one port in the Windows app, run this in the extracted folder with the bundled synthetic capture:
-
-```powershell
-.\Hemaframe.exe --cite demo.pcap HF1:b8f0d079f2756c830b45722156a34ccf34d7a64f99302f73637baa37053c0b1c:6:dst:36:80
-```
-
-Check for **Port matched** and inspect `00 50` at offsets 36–37. The demo starts on frame 6 even without a citation, so selection alone is not a successful check.
-
-### Comparison viewer and MCP limits
-
-The viewer compares bidirectional TCP and UDP endpoint pairs, not connection lifetimes. **Show current only** isolates packets whose pair was not in the baseline. The sidebar counts shared and baseline-only pairs separately, and lists frames without a usable pair (including other protocols). If the baseline has no comparable pairs, the action is disabled. These counts describe the supplied files, not when a service started or stopped.
-
-For a local build, `node build.mjs --check` compares the standalone HTML byte for byte with its inputs without rewriting it. Run `node build.mjs` to regenerate it intentionally.
-
-- Small captures: up to 32 MiB, 30,000 packets, 256 KiB per packet and 100,000 blocks. Parsing is synchronous. Use a dedicated analyzer for large files, live capture, stream reconstruction or decryption.
-- Classic pcap and pcapng enhanced/obsolete packet blocks. Simple packet blocks are unsupported. Not a file validator. Ethernet/VLAN and raw IP (101); partial ARP, IPv4/6, ICMP, TCP and UDP. Blood recognizes uncompressed DNS questions, DHCPv4 message types, HTTP/1 first lines and complete TLS record headers within a TCP segment. Labels are heuristic. No TLS decryption. No checksum verification. The synthetic demo is for exploring the UI, not replay.
-- The viewer has no upload feature or remote dependencies. Use a trusted browser profile. JSON exports contain addresses and summaries, which may be sensitive even without raw packets. Do not attach real private captures to bug reports. Use minimal synthetic examples with expected and observed behavior.
 
 ### Build and check
 
