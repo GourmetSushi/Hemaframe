@@ -132,6 +132,18 @@ with tempfile.TemporaryDirectory(
    $('openCitation').click();$('citation').value=value;await $('restoreCitations').onclick();
  }
  $('filter').value='port:53';filter();
+ let releaseRestore;
+ try {
+  subtle.digest=function(...args){
+   const pending=original.apply(this,args);
+   return new Promise(resolve=>{releaseRestore=()=>resolve(pending)});
+  };
+  const abandoned=restoreCodes(batch);
+  $('cancelCitation').click();$('openCitation').click();$('citation').value=batch;
+  releaseRestore();await abandoned;
+  check(!refs.size && $('checkCitation').open && selected.id===1);
+  $('cancelCitation').click();
+ } finally {delete subtle.digest;}
  await restoreCodes(batch.replace(':34:53',':34:54'));check(!refs.size && $('checkCitation').open);$('cancelCitation').click();
  await restoreCodes(batch);check(refs.size===2 && !$('checkCitation').open && filtered.length===2 && selected.id===1);
  await restoreCodes(batch);check(refs.size===2 && $('refs').options.length===3);
