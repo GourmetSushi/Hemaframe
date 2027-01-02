@@ -96,6 +96,17 @@ assert.throws(() => x.decode(shortSnap), /snapshot length/);
 const ngSnap = limit => Uint8Array.from([...section, ...words(1,20,1,limit,20), ...words(6,36,0,0,0,4,128,0,36)]);
 assert.throws(() => x.decode(ngSnap(3)), /snapshot length/);
 for (const n of [0,4]) assert.equal(x.decode(ngSnap(n)).length,1);
+// Keep the fixture small: each record carries one captured byte.
+const capped = new Uint8Array(24 + 30001 * 17);
+capped.set(x.demo().subarray(0,24));
+for (let pos=24; pos<capped.length; pos+=17) {
+  capped[pos+8]=1;
+  capped[pos+12]=1;
+}
+assert.equal(x.decode(capped.subarray(0,-17)).length,30000);
+assert.throws(() => x.decode(capped.subarray(0,-1)), /Invalid length/);
+assert.throws(() => x.decode(capped), /30,000 frame limit/);
+console.log("PASS exact viewer cap, truncated tail and complete overflow");
 const tls = sample[5].bytes.slice();
 tls.set([22, 3, 3, 0, 4, 1, 0, 0, 0], 54);
 assert.equal(x.packet(tls, 1, 0, tls.length, 1).proto, "TLS");
