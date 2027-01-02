@@ -126,6 +126,12 @@ with tempfile.TemporaryDirectory(
  $('citationResults').firstChild.click();check(selected.id===6 && field[2]===36 && at(37)[0].tagName==='MARK');
  await follow(group.textContent);$('citationResults').lastChild.click();check(selected.id===2 && field[2]===34 && at(35)[0].tagName==='MARK');
  $('newOnly').click();$('clear').click();check($('refs').options.length===1 && $('jumpRef').disabled);check(!all.length && !filtered.length && $('newOnly').disabled && !$('changes').children.length);$('demoBtn').click();$('filter').value='port:53';filter();$('removeBase').click();check(filtered.length===8 && $('newOnly').disabled);$('demoBtn').click();
+ $('rows').rows[5].click();at(36)[0].click();$('saveRef').click();$('reportRef').click();
+ check($('handoff').open && $('paper').textContent.includes('Frame 6'));
+ const hashing=$('fingerprint').onclick();
+ load(demo().slice(0,24+16+71),'replacement');await hashing;
+ check(!digest && refs.size===0 && selected.id===1 && !$('handoff').open);
+ check(saveButton.disabled && !$('paper').textContent);
  let buf=demo();load(buf.slice(0,-1),'broken');check(!all.length&&$('err').textContent.length>0&&!$('hex').textContent);
  let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');grid.focus();jump('End',128);jump('Home',1);$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
  })();</script>"""

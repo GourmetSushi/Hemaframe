@@ -1,5 +1,7 @@
 # Regression notes
 
+- Resetting the hash alone left a previous report in the hidden preview after file replacement. Clear the DOM, disable export, and test replacement during an unfinished digest in browser_test.py.
+
 - A record can fit the file but exceed its declared snapshot length. Compare captured (not original) bytes to the correct interface limit; PCAPNG zero means unlimited. See spec.mjs.
 
 - A painted toolbar mark is not a Windows icon. Check the linked executable with ExtractIconExW and query both WM_GETICON sizes on the running window. Keep both checks in the packaged input test.

@@ -987,6 +987,7 @@
     };
     $("closeReport").onclick = () => $("handoff").close();
     $("downloadReport").onclick = () => {
+      if (!$("handoff").open || !refs.size || $("downloadReport").disabled) return;
       const doc = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';base-uri 'none'">${document.querySelector('link[rel=icon]').outerHTML}<title>Hemaframe packet references</title><body>${$("paper").outerHTML}</body><\/html>`;
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([doc], {type:"text/html"}));
@@ -1036,6 +1037,8 @@
       if ($("checkCitation").open) $("checkCitation").close();
       if ($("handoff").open) $("handoff").close();
       resetHash();
+      $("paper").replaceChildren();
+      $("downloadReport").disabled = true;
       captureBytes = null;
       refs.clear(); refreshRefs();
       all = [];
