@@ -1,5 +1,7 @@
 # Regression notes
 
+- A record can fit the file but exceed its declared snapshot length. Compare captured (not original) bytes to the correct interface limit; PCAPNG zero means unlimited. See spec.mjs.
+
 - A painted toolbar mark is not a Windows icon. Check the linked executable with ExtractIconExW and query both WM_GETICON sizes on the running window. Keep both checks in the packaged input test.
 
 - PowerShell’s default CRLF left a carriage return on the ZIP filename in Git Bash checksum verification. Write the checksum as ASCII with explicit LF and run `sha256sum -c` before upload.

@@ -89,6 +89,13 @@ assert.equal(
 assert.throws(() =>
   x.decode(Uint8Array.from([...section, ...iface, ...section, ...block])),
 );
+// The capture limit applies to captured bytes, not original wire length.
+const shortSnap = x.demo();
+new DataView(shortSnap.buffer).setUint32(16, 1, true);
+assert.throws(() => x.decode(shortSnap), /snapshot length/);
+const ngSnap = limit => Uint8Array.from([...section, ...words(1,20,1,limit,20), ...words(6,36,0,0,0,4,128,0,36)]);
+assert.throws(() => x.decode(ngSnap(3)), /snapshot length/);
+for (const n of [0,4]) assert.equal(x.decode(ngSnap(n)).length,1);
 const tls = sample[5].bytes.slice();
 tls.set([22, 3, 3, 0, 4, 1, 0, 0, 0], 54);
 assert.equal(x.packet(tls, 1, 0, tls.length, 1).proto, "TLS");

@@ -559,7 +559,7 @@ function decode(a) {
       if (k === magic) need(size >= 28 && s(off + 12) === 1);
       else if (k === 1) {
         need(size >= 20);
-        let l = { link: s(off + 8), unit: 1e6, delta: 0 };
+        let l = { link: s(off + 8), snap: u(off + 12), unit: 1e6, delta: 0 };
         for (let i = off + 16; i < end; ) {
           need(i + 4 <= end);
           let opt = s(i),
@@ -584,6 +584,7 @@ function decode(a) {
         let l = links[k === 6 ? u(off + 8) : s(off + 8)],
           n = u(off + 20);
         need(l && off + 28 + n <= end);
+        need(!l.snap || n <= l.snap, "Frame exceeds interface snapshot length");
         add(
           off + 28,
           n,
@@ -604,12 +605,15 @@ function decode(a) {
     );
     le = [0xd4c3b2a1, 0x4d3cb2a1].includes(magic);
     need(s(4) === 2 && s(6) === 4);
+    const snap = u(16);
+    need(snap > 0, "Invalid snapshot length");
     let link = u(20) & 65535,
       unit = [0xa1b23c4d, 0x4d3cb2a1].includes(magic) ? 1e9 : 1e6;
     off = 24;
     while (off < a.length) {
       need(off + 16 <= a.length);
       let n = u(off + 8);
+      need(n <= snap, "Frame exceeds snapshot length");
       need(u(off + 4) < unit);
       add(off + 16, n, u(off + 12), u(off) + u(off + 4) / unit, link);
       off += 16 + n;
@@ -947,7 +951,6 @@ function evidence(current, baseline = null) {
     }),
   };
 }
-
     const $ = (id) => document.getElementById(id),
       set = (id, v) => ($(id).textContent = v);
     let all = [],
