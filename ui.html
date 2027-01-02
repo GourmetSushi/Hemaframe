@@ -565,31 +565,22 @@
             ? "Check your filter. Try port:53, proto:udp, ip:192.0.2.1 or no:1."
             : "",
         );
-      filtered = invalid
-        ? []
-        : all.filter(
-            (p) =>
-              (!onlyNew || novelIds.has(p.id)) &&
-              (!flow || p.flow === flow) &&
-              terms.every((q) => {
-                let [k, ...v] = q.split(":"),
-                  x = v.join(":");
-                if (x) {
-                  if (k === "port") return [p.sp, p.dp].includes(Number(x));
-                  if (k === "ip") return p.src === x || p.dst === x;
-                  if (k === "proto")
-                    return (
-                      p.proto.toLowerCase() === x ||
-                      p.transport?.toLowerCase() === x
-                    );
-                  if (k === "no") return p.id === Number(x);
-                }
-                return [p.src, p.dst, p.proto, p.transport, p.info]
-                  .join(" ")
-                  .toLowerCase()
-                  .includes(q);
-              }),
-          );
+      // Parse terms once per keystroke, not once per frame. Keep IPv6 colons.
+      const predicates = terms.filter(Boolean).map(q => {
+        const colon = q.indexOf(":"), k = q.slice(0, colon), x = q.slice(colon + 1);
+        if (colon > 0 && x) {
+          if (k === "port") { const port = Number(x); return p => p.sp === port || p.dp === port; }
+          if (k === "no") { const id = Number(x); return p => p.id === id; }
+          if (k === "ip") return p => p.src === x || p.dst === x;
+          if (k === "proto") return p => p.proto.toLowerCase() === x || p.transport?.toLowerCase() === x;
+        }
+        return p => [p.src,p.dst,p.proto,p.transport,p.info].join(" ").toLowerCase().includes(q);
+      });
+      filtered = invalid ? [] : all.filter(p => {
+        if ((onlyNew && !novelIds.has(p.id)) || (flow && p.flow !== flow)) return false;
+        for (const matches of predicates) if (!matches(p)) return false;
+        return true;
+      });
       page = 0;
       draw();
       chart();

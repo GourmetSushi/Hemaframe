@@ -1,5 +1,10 @@
 # Where time goes in a packet investigation
 
+## Optional viewer: filtering decoded rows
+
+`node viewer-bench.mjs` from the repository root needs Git history through 66c36f2. Run only in a trusted checkout: it executes the filter functions from that revision and the working tree in Node, with rendering stubbed out. Two warmups then nine samples per version, baseline first; ordered frame IDs checked after every call. [Local raw milliseconds, median and median absolute deviation](measurements/viewer-local.json). Repeated synthetic metadata (3k and 30k rows), not real traces. At 30k rows `proto:tcp port:80` went from 7.47 to 1.15 ms median; invalid input was already near timer resolution. This measures moving term parsing out of the row loop, not file reads, native Blood, Edge responsiveness or Wireshark performance.
+
+
 Windows 11 x64, i5-12400F, 16 GB RAM. Hemaframe native alpha.22 candidate vs TShark 5.0.1. [Raw measurements](measurements/alpha22.json). Local timings, not a guarantee. The workstation was not reserved exclusively for benchmarking.
 
 ## Finding the same packets
