@@ -155,5 +155,35 @@
  ],
  "tcp.port ne= 80": null,
  "tcp.port gt= 80": null,
- "tcp.port eq= 80": null
+ "tcp.port eq= 80": null,
+ "frame.number in {1,2} || tcp.port == 80 && tcp.flags.syn == 1": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "!(dns || http) && tcp.port == 80": [
+  3,
+  4,
+  5,
+  8
+ ],
+ "tcp.port in {80} && tcp.flags.syn == 0 && !(frame.number in {1,2,3,4})": [
+  5,
+  6,
+  7,
+  8
+ ],
+ "dns || http || (tcp.port in {80} && tcp.flags.syn == 1)": [
+  1,
+  2,
+  3,
+  4,
+  6,
+  7
+ ],
+ "frame.number in {1,2,5,6,7,8} && !(dns || http) && tcp.port == 80": [
+  5,
+  8
+ ]
 }

@@ -22,6 +22,12 @@ with tempfile.TemporaryDirectory(dir=os.getenv('TMPDIR')) as d:
  assert r.returncode==2 and not r.stdout
  assert stats('seconds','frame.number == 32769',big)==['+32768s\t1\t71\t32769']
  assert len(stats('seconds','frame.number <= 32768',big))==32768
+ # Keep capture origin even when filtered out. A later row in the same
+ # bin has an earlier timestamp, but the jump must use capture order.
+ offsets=[0,999999,1000000,1000001,500000,3000000]
+ p.write_bytes(blob[:24]+b''.join(struct.pack('<II',*divmod(t,1000000))+record[8:] for t in offsets))
+ assert stats('seconds','frame.number > 1',p)==[
+  '+0s\t2\t142\t2','+1s\t2\t142\t3','+3s\t1\t71\t6']
  same=bytearray(record);same[46:50]=same[42:46];same[39]=1
  p.write_bytes(blob[:24]+same)
  assert stats('hosts','',p)==['192.0.2.14\t2\t142\t1']
