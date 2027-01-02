@@ -425,6 +425,8 @@ function demo() {
 // Only return counts, protocol enums and 1-based frame references. Never project free text.
 function evidence(current, baseline = null) {
   const known = new Set((baseline || []).map((p) => p.flow).filter(Boolean));
+  const currentKeys = new Set(current.map(p => p.flow).filter(Boolean));
+  const shared = baseline ? [...known].filter(key => currentKeys.has(key)).length : null;
   const novel = baseline
     ? current.filter((p) => p.flow && !known.has(p.flow))
     : [];
@@ -433,6 +435,10 @@ function evidence(current, baseline = null) {
   );
   return {
     frames: current.length,
+    shared,
+    baselineOnly: baseline ? known.size - shared : null,
+    excluded: current.filter(p => !p.flow).length,
+    baselineExcluded: baseline ? baseline.filter(p => !p.flow).length : null,
     baseline: baseline?.length ?? null,
     newConversations: new Set(novel.map((p) => p.flow)).size,
     newPackets: novel.map((p) => p.id),

@@ -418,11 +418,11 @@
         <span>Type</span><span>Base</span><span>Now</span><span>Diff</span>
       </div>
       <div id="changes"></div>
-      <p id="novel"></p>
-      <button id="newOnly">Show new flows</button>
+      <p id="novel" style="white-space:pre-line;font-variant-numeric:tabular-nums"></p>
+      <button id="newOnly">Show current only</button>
       <p>
-        Choose a protocol to jump to its first packet. A different port can
-        create a new flow.
+        Counts compare TCP and UDP endpoints and ports in these files only.
+        A missing flow does not prove it stopped. Choose a protocol to inspect its first packet.
       </p>
     </aside>
     <div id="work">
@@ -946,6 +946,8 @@ function demo() {
 // Only return counts, protocol enums and 1-based frame references. Never project free text.
 function evidence(current, baseline = null) {
   const known = new Set((baseline || []).map((p) => p.flow).filter(Boolean));
+  const currentKeys = new Set(current.map(p => p.flow).filter(Boolean));
+  const shared = baseline ? [...known].filter(key => currentKeys.has(key)).length : null;
   const novel = baseline
     ? current.filter((p) => p.flow && !known.has(p.flow))
     : [];
@@ -954,6 +956,10 @@ function evidence(current, baseline = null) {
   );
   return {
     frames: current.length,
+    shared,
+    baselineOnly: baseline ? known.size - shared : null,
+    excluded: current.filter(p => !p.flow).length,
+    baselineExcluded: baseline ? baseline.filter(p => !p.flow).length : null,
     baseline: baseline?.length ?? null,
     newConversations: new Set(novel.map((p) => p.flow)).size,
     newPackets: novel.map((p) => p.id),
@@ -1211,9 +1217,13 @@ function evidence(current, baseline = null) {
     function compareAgainst(base, name) {
       onlyNew = false;
       $("newOnly").classList.remove("active");
-      $("newOnly").textContent = "Show new flows";
+      $("newOnly").textContent = "Show current only";
       const report = evidence(all, base);
-      novelIds = new Set(report.newPackets);
+      const comparable = base && report.shared + report.baselineOnly > 0;
+      novelIds = new Set(comparable ? report.newPackets : []);
+      const skip = (n,side) => `${n} ${side} frame${n===1?"":"s"}`;
+      const coverage = report.excluded || report.baselineExcluded
+        ? `\nExcluded: ${skip(report.excluded,"current")}, ${skip(report.baselineExcluded,"baseline")}` : "";
       set(
         "baseName",
         base ? name + " · " + base.length + " packets" : "No baseline selected",
@@ -1224,7 +1234,9 @@ function evidence(current, baseline = null) {
       set(
         "novel",
         base
-          ? `${report.newConversations} new flow${report.newConversations===1?"":"s"} · ${novelIds.size} packets`
+          ? (comparable
+            ? `TCP/UDP flows\n${report.newConversations} current only · ${report.shared} shared\n${report.baselineOnly} baseline only`
+            : "No comparable baseline flows") + coverage
           : "Compare a second capture to find new TCP and UDP flows.",
       );
       $("changes").replaceChildren();
@@ -1258,7 +1270,7 @@ function evidence(current, baseline = null) {
     function resetView(next = false) {
       onlyNew = next;
       $("newOnly").classList.toggle("active", next);
-      set("newOnly", next ? "Show all packets" : "Show new flows");
+      set("newOnly", next ? "Show all packets" : "Show current only");
       flow = "";
       $("filter").value = "";
       filter();

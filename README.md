@@ -148,6 +148,10 @@ The recipient opens the original capture separately, chooses **Check citation**,
 
 ### Comparison viewer and MCP limits
 
+The viewer compares bidirectional TCP and UDP endpoint pairs, not connection lifetimes. **Show current only** isolates packets whose pair was not in the baseline. The sidebar counts shared and baseline-only pairs separately, and lists frames without a usable pair (including other protocols). If the baseline has no comparable pairs, the action is disabled. These counts describe the supplied files, not when a service started or stopped.
+
+For a local build, `node build.mjs --check` compares the standalone HTML byte for byte with its inputs without rewriting it. Run `node build.mjs` to regenerate it intentionally.
+
 - Small captures: up to 32 MiB, 30,000 packets, 256 KiB per packet and 100,000 blocks. Parsing is synchronous. Use a dedicated analyzer for large files, live capture, stream reconstruction or decryption.
 - Classic pcap and pcapng enhanced/obsolete packet blocks. Simple packet blocks are unsupported. Not a file validator. Ethernet/VLAN and raw IP (101); partial ARP, IPv4/6, ICMP, TCP and UDP. Blood recognizes uncompressed DNS questions, DHCPv4 message types, HTTP/1 first lines and complete TLS record headers within a TCP segment. Labels are heuristic. No TLS decryption. No checksum verification. The synthetic demo is for exploring the UI, not replay.
 - The viewer has no upload feature or remote dependencies. Use a trusted browser profile. JSON exports contain addresses and summaries, which may be sensitive even without raw packets. Do not attach real private captures to bug reports. Use minimal synthetic examples with expected and observed behavior.

@@ -24,6 +24,11 @@ with tempfile.TemporaryDirectory(
  dnsField('Answers').click();check(field[2]===48 && field[3]===2 && $('hex').querySelector('mark[data-byte="49"]'));
  grid.focus();jump('Home',1);
  $('filter').value='port:53';filter();jump('End',2);jump('Home',1);$('filter').value='';filter();
+ check($('novel').textContent.includes('1 shared') && $('novel').textContent.includes('0 baseline only'));
+ compareAgainst([...all,{flow:'other',proto:'UDP',id:9},{flow:'',proto:'ARP',id:10}],'mixed');
+ check($('novel').textContent.includes('1 baseline only') && $('novel').textContent.includes('1 baseline frame'));
+ compareAgainst([], 'empty');check($('novel').textContent.includes('No comparable baseline flows') && $('newOnly').disabled);
+ $('demoBtn').click();
  check($('compare') && $('changes'));$('newOnly').click();check(filtered.length===6 && selected.id===3);$('newOnly').click();$('changes').querySelector('[data-frame=\"6\"]').click();check(selected.id===6);document.dispatchEvent(new KeyboardEvent('keydown',{key:'/'}));check(document.activeElement===$('filter'));$('filter').value='port:65536';filter();check(!filtered.length&&$('err').textContent);$('filter').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));check(filtered.length===8&&!$('err').textContent);$('filter').value='port:53';filter();check(filtered.length===2);
  $('flow').click();check(filtered.length===2);$('flow').click();check(filtered.length===8);
  $('rows').rows[5].click();check(selected.proto==='HTTP');$('fields').children[2].click();check($('hex').querySelectorAll('mark').length===4);

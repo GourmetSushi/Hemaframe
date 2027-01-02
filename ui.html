@@ -418,11 +418,11 @@
         <span>Type</span><span>Base</span><span>Now</span><span>Diff</span>
       </div>
       <div id="changes"></div>
-      <p id="novel"></p>
-      <button id="newOnly">Show new flows</button>
+      <p id="novel" style="white-space:pre-line;font-variant-numeric:tabular-nums"></p>
+      <button id="newOnly">Show current only</button>
       <p>
-        Choose a protocol to jump to its first packet. A different port can
-        create a new flow.
+        Counts compare TCP and UDP endpoints and ports in these files only.
+        A missing flow does not prove it stopped. Choose a protocol to inspect its first packet.
       </p>
     </aside>
     <div id="work">
@@ -759,9 +759,13 @@
     function compareAgainst(base, name) {
       onlyNew = false;
       $("newOnly").classList.remove("active");
-      $("newOnly").textContent = "Show new flows";
+      $("newOnly").textContent = "Show current only";
       const report = evidence(all, base);
-      novelIds = new Set(report.newPackets);
+      const comparable = base && report.shared + report.baselineOnly > 0;
+      novelIds = new Set(comparable ? report.newPackets : []);
+      const skip = (n,side) => `${n} ${side} frame${n===1?"":"s"}`;
+      const coverage = report.excluded || report.baselineExcluded
+        ? `\nExcluded: ${skip(report.excluded,"current")}, ${skip(report.baselineExcluded,"baseline")}` : "";
       set(
         "baseName",
         base ? name + " · " + base.length + " packets" : "No baseline selected",
@@ -772,7 +776,9 @@
       set(
         "novel",
         base
-          ? `${report.newConversations} new flow${report.newConversations===1?"":"s"} · ${novelIds.size} packets`
+          ? (comparable
+            ? `TCP/UDP flows\n${report.newConversations} current only · ${report.shared} shared\n${report.baselineOnly} baseline only`
+            : "No comparable baseline flows") + coverage
           : "Compare a second capture to find new TCP and UDP flows.",
       );
       $("changes").replaceChildren();
@@ -806,7 +812,7 @@
     function resetView(next = false) {
       onlyNew = next;
       $("newOnly").classList.toggle("active", next);
-      set("newOnly", next ? "Show all packets" : "Show new flows");
+      set("newOnly", next ? "Show all packets" : "Show current only");
       flow = "";
       $("filter").value = "";
       filter();
