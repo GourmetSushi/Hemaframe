@@ -38,9 +38,11 @@ with tempfile.TemporaryDirectory(
  expected.value=hash.slice(0,-1)+'0';expected.dispatchEvent(new Event('input'));
  expected.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
  saveButton.click();check(saveButton.disabled&&attempts===0);
+ check(!$('paper').querySelector('.portCode').getClientRects().length);
  saveButton.removeEventListener('click',countSave);
  $('expectedHash').value='0'.repeat(64);$('expectedHash').dispatchEvent(new Event('input'));check($('downloadReport').disabled);
  $('expectedHash').value=hash.toUpperCase();$('expectedHash').dispatchEvent(new Event('input'));check(!$('downloadReport').disabled);
+ check($('paper').querySelector('.portCode').getClientRects().length===1);
  const mark=document.querySelector('header img');
  check(mark.naturalWidth>0 && mark.src===document.querySelector('link[rel=icon]').href);
  check($('paper').querySelector('img').src===mark.src);
@@ -81,6 +83,24 @@ with tempfile.TemporaryDirectory(
  $('filter').value='';filter();$('jumpRef').click();check(selected.id===6 && field[0]==='Destination port' && at(36)[1].tagName==='MARK');
  at(34)[1].click();check(field[0]==='Source port' && at(36)[0].tagName!=='MARK');
  at(0)[0].click();check(field[0]!=='Source port' && selected.id===6);
+ $('saveRef').click();await follow(dns);$('saveRef').click();
+ $('reportRef').click();await $('fingerprint').onclick();
+ const originalURL=URL.createObjectURL, originalClick=HTMLAnchorElement.prototype.click;
+ let saved;
+ try {
+  URL.createObjectURL=blob=>{saved=blob;return originalURL.call(URL,blob)};
+  HTMLAnchorElement.prototype.click=()=>{};
+  saveButton.click();
+ } finally {URL.createObjectURL=originalURL;HTMLAnchorElement.prototype.click=originalClick;}
+ const exported=new DOMParser().parseFromString(await saved.text(),'text/html');
+ const group=exported.querySelector('.portCode code');
+ check(group && group.textContent===batch && !exported.querySelector('script'));
+ check(exported.body.textContent.includes('Value withheld') && !exported.body.textContent.includes('lab.example'));
+ await $('fingerprint').onclick();check(!$('paper').querySelector('.portCode')&&!$('paper').textContent.includes(hash));
+ $('closeReport').click();$('demoBtn').click();$('rows').rows[1].click();
+ await follow(group.textContent);check($('citationResults').children.length===2);
+ $('citationResults').firstChild.click();check(selected.id===6 && field[2]===36 && at(37)[0].tagName==='MARK');
+ await follow(group.textContent);$('citationResults').lastChild.click();check(selected.id===2 && field[2]===34 && at(35)[0].tagName==='MARK');
  $('newOnly').click();$('clear').click();check($('refs').options.length===1 && $('jumpRef').disabled);check(!all.length && !filtered.length && $('newOnly').disabled && !$('changes').children.length);$('demoBtn').click();$('filter').value='port:53';filter();$('removeBase').click();check(filtered.length===8 && $('newOnly').disabled);$('demoBtn').click();
  let buf=demo();load(buf.slice(0,-1),'broken');check(!all.length&&$('err').textContent.length>0&&!$('hex').textContent);
  let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';

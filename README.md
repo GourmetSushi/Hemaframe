@@ -140,6 +140,12 @@ Ask: “Compare protocol counts. Cite the first HTTP frame and give the offset a
 - `frame_evidence` takes a 1-based packet number and returns protocol, length and zero-based field ranges. No tool accepts a file path or returns payloads, field values, addresses or raw text. The operator selects the files at startup. The server is not a sandbox for other tools in your agent.
 - Even counts and lengths may be sensitive. Use a trusted local client for private data. Cloud agents may send tool results to their provider.
 
+### Check a port finding from a report
+
+In the standalone [comparison viewer](Hemaframe.html), select a source or destination port and choose **Save reference**. Repeat as needed, then choose **Review references → Include capture SHA-256 → Save HTML**. The fingerprint is optional and can link reports about the same file.
+
+The recipient opens the original capture separately, chooses **Check citation**, and pastes the report’s entire HF1 block. Hemaframe checks up to 32 distinct codes before navigating. A mismatched line stops the batch. A match checks the capture fingerprint, frame, port field and two bytes, not the author or the application behind the port. With **Load demo**, try frame 6, destination port 80 (bytes 36–37), and frame 2, source port 53 (bytes 34–35).
+
 ### Comparison viewer and MCP limits
 
 - Small captures: up to 32 MiB, 30,000 packets, 256 KiB per packet and 100,000 blocks. Parsing is synchronous. Use a dedicated analyzer for large files, live capture, stream reconstruction or decryption.

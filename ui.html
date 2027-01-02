@@ -254,7 +254,7 @@
     .bar button {
       padding: 4px 10px;
     }
-    section {
+    #work > section {
       display: grid;
       grid-template-columns: minmax(270px, 35%) minmax(0, 1fr);
     }
@@ -327,7 +327,7 @@
       min-height: 100vh;
     }
     @media (max-width: 1100px) {
-      section {
+      #work > section {
         display: block;
       }
       main {
@@ -910,6 +910,8 @@
     $("expectedHash").oninput = () => {
       const expected = $("expectedHash").value.trim().toLowerCase();
       $("downloadReport").disabled = !digest || (!!expected && expected !== digest);
+      const citations = $("paper").querySelector(".portCode");
+      if (citations) citations.hidden = $("downloadReport").disabled;
       set("hashStatus", !expected ? "Fingerprint included." : !/^[a-f0-9]{64}$/.test(expected) ?
         "Enter 64 hexadecimal characters." : expected === digest ? "Capture matches." : "Mismatch. Check the capture before saving.");
     };
@@ -928,20 +930,26 @@
         line.style.cssText = "font:14px/1.5 monospace;overflow-wrap:anywhere";
         line.textContent = `Capture SHA-256: ${digest}`;
         $("paperTitle").after(line);
-        const entries = Array.from(refs.values());
-        $("paper").querySelectorAll("h2").forEach((heading,i)=>{
-          const {p,a:[name,,start,len]} = entries[i];
-          if (!["Source port","Destination port"].includes(name) || len!==2 || start<0 || start+2>p.bytes.length) return;
-          const code = document.createElement("div");
-          code.className = "portCode";
-          code.style.cssText = "overflow-wrap:anywhere;color:#484855;margin:8px 0;font:14px/1.5 monospace";
-          code.textContent = "Hemaframe → Check citation";
-          const tokenText = document.createElement("code");
-          tokenText.style.cssText = "display:block;user-select:all;color:#792038";
-          tokenText.textContent = `HF1:${digest}:${p.id}:${name==="Source port"?"src":"dst"}:${start}:${p.bytes[start]*256+p.bytes[start+1]}`;
-          code.append(tokenText);
-          heading.nextElementSibling.after(code);
-        });
+        const codes = [];
+        for (const {p,a:[name,,start,len]} of refs.values()) {
+          if (!["Source port","Destination port"].includes(name) || len!==2 || start<0 || start+2>p.bytes.length) continue;
+          codes.push(`HF1:${digest}:${p.id}:${name==="Source port"?"src":"dst"}:${start}:${p.bytes[start]*256+p.bytes[start+1]}`);
+        }
+        if (codes.length) {
+          const section = document.createElement("section");
+          section.className = "portCode";
+          section.style.cssText = "margin:20px 0;break-inside:avoid";
+          const label = document.createElement("strong");
+          label.textContent = codes.length===1 ? "1 port citation" : `${codes.length} port citations`;
+          const hint = document.createElement("p");
+          hint.style.cssText = "margin:4px 0 12px;color:#53535c";
+          hint.textContent = "Copy the block below. Open the original capture in Hemaframe and paste it into Check citation.";
+          const block = document.createElement("code");
+          block.style.cssText = "display:block;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:12px 16px;border:1px solid #ccc;font:13px/20px Consolas,monospace;color:#792038";
+          block.textContent = codes.join("\n");
+          section.append(label,hint,block);
+          $("paper").lastElementChild.before(section);
+        }
         $("fingerprint").textContent = "Remove fingerprint";
         $("fingerprint").disabled = $("expectedHash").hidden = false;
         $("expectedHash").oninput();
