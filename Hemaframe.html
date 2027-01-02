@@ -433,7 +433,8 @@
       <div
         id="grid"
         tabindex="0"
-        aria-label="Packet list, arrow keys to select"
+        role="region"
+        aria-label="Packet list, arrows to select, Home and End for first and last result"
       >
         <table>
           <thead>
@@ -1079,6 +1080,8 @@ function evidence(current, baseline = null) {
         r.classList.toggle("on", active);
         r.setAttribute("aria-current", String(active));
       });
+      $("grid").setAttribute("aria-label", (p ? `Packet list, frame ${p.id}. ` : "Packet list, no selection. ") +
+        "Arrows to select, Home and End for first and last result");
       $("flow").disabled = !flow && !p?.flow;
       $("flow").classList.toggle("active", !!flow);
       set("flow", flow ? "Show all flows" : "Isolate conversation");
@@ -1573,9 +1576,11 @@ function evidence(current, baseline = null) {
       compareAgainst(all.slice(0, 2), "DNS only · demo");
     };
     $("grid").onkeydown = (e) => {
-      if (!selected || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+      if (!selected || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+          !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
       e.preventDefault();
-      let i = filtered.indexOf(selected) + (e.key === "ArrowDown" ? 1 : -1);
+      const i = e.key === "Home" ? 0 : e.key === "End" ? filtered.length - 1 :
+        filtered.indexOf(selected) + (e.key === "ArrowDown" ? 1 : -1);
       if (!filtered[i]) return;
       if (i < page || i >= page + 100) {
         page = Math.floor(i / 100) * 100;

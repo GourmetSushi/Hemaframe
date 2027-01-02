@@ -9,7 +9,16 @@ with tempfile.TemporaryDirectory(
     path = Path(t) / "exercise.html"
     js = """<script>(async()=>{
  function check(ok){if(!ok)throw Error('UI test failed')}
- check(all.length===8);check($('compare') && $('changes'));$('newOnly').click();check(filtered.length===6 && selected.id===3);$('newOnly').click();$('changes').querySelector('[data-frame=\"6\"]').click();check(selected.id===6);document.dispatchEvent(new KeyboardEvent('keydown',{key:'/'}));check(document.activeElement===$('filter'));$('filter').value='port:65536';filter();check(!filtered.length&&$('err').textContent);$('filter').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));check(filtered.length===8&&!$('err').textContent);$('filter').value='port:53';filter();check(filtered.length===2);
+ check(all.length===8);
+ const grid=$('grid');grid.focus();
+ function jump(key,id){
+   const e=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true});grid.dispatchEvent(e);
+   const current=$('rows').querySelectorAll('tr[aria-current="true"]');
+   check(grid.getAttribute("aria-label").includes(`frame ${id}.`) && e.defaultPrevented && document.activeElement===grid && selected.id===id && current.length===1 && Number(current[0].cells[0].textContent)===id);
+ }
+ jump('End',8);jump('Home',1);
+ $('filter').value='port:53';filter();jump('End',2);jump('Home',1);$('filter').value='';filter();
+ check($('compare') && $('changes'));$('newOnly').click();check(filtered.length===6 && selected.id===3);$('newOnly').click();$('changes').querySelector('[data-frame=\"6\"]').click();check(selected.id===6);document.dispatchEvent(new KeyboardEvent('keydown',{key:'/'}));check(document.activeElement===$('filter'));$('filter').value='port:65536';filter();check(!filtered.length&&$('err').textContent);$('filter').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));check(filtered.length===8&&!$('err').textContent);$('filter').value='port:53';filter();check(filtered.length===2);
  $('flow').click();check(filtered.length===2);$('flow').click();check(filtered.length===8);
  $('rows').rows[5].click();check(selected.proto==='HTTP');$('fields').children[2].click();check($('hex').querySelectorAll('mark').length===4);
  const fieldButtons=$('fields').children;
@@ -54,6 +63,21 @@ with tempfile.TemporaryDirectory(
  check(report.includes('Unsigned report') && $('checkCitation').textContent.includes('not who wrote the report'));
  check(report.includes(citation));$('rows').rows[1].click();
  async function follow(code){$('openCitation').click();$('citation').value=code;await $('verifyCitation').onclick();}
+ // Let a valid digest finish only after a new dialog has rejected another code.
+ const subtle=crypto.subtle, original=subtle.digest;
+ let resume;
+ try {
+   subtle.digest=function(...args){
+     const result=original.apply(this,args);
+     return new Promise(resolve=>{resume=()=>resolve(result)});
+   };
+   const stale=follow(citation);check(typeof resume==='function');
+   $('cancelCitation').click();delete subtle.digest;
+   await follow(citation.replace(hash,'0'.repeat(64)));
+   resume();await stale;
+   check(selected.id===2 && $('checkCitation').open && $('citationNote').textContent.includes('different capture'));
+   $('cancelCitation').click();
+ } finally {delete subtle.digest;}
  const dns=`HF1:${hash}:2:src:34:53`, batch=citation+'\\n'+dns;
  const checking=follow(batch);
  $('citation').value=batch+'1';$('citation').dispatchEvent(new Event('input'));
@@ -103,7 +127,7 @@ with tempfile.TemporaryDirectory(
  await follow(group.textContent);$('citationResults').lastChild.click();check(selected.id===2 && field[2]===34 && at(35)[0].tagName==='MARK');
  $('newOnly').click();$('clear').click();check($('refs').options.length===1 && $('jumpRef').disabled);check(!all.length && !filtered.length && $('newOnly').disabled && !$('changes').children.length);$('demoBtn').click();$('filter').value='port:53';filter();$('removeBase').click();check(filtered.length===8 && $('newOnly').disabled);$('demoBtn').click();
  let buf=demo();load(buf.slice(0,-1),'broken');check(!all.length&&$('err').textContent.length>0&&!$('hex').textContent);
- let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
+ let joined=new Uint8Array(24+(buf.length-24)*16);joined.set(buf);for(let n=1;n<16;n++)joined.set(buf.slice(24),24+n*(buf.length-24));load(joined,'many');grid.focus();jump('End',128);jump('Home',1);$('next').click();check(selected.id===101);$('prev').click();check(selected.id===1);$('clear').click();check(!all.length);$('demoBtn').click();document.title='Verified';
  })();</script>"""
     path.write_text(
         Path("Hemaframe.html")
